@@ -142,9 +142,9 @@ func TestV2C2SSelectiveSiteAccessProfilesAndDisconnect(t *testing.T) {
 		{"id": 30.0, "name": "ops-team", "allowed_cidrs": []any{"10.10.7.0/24"}, "allowed_sites": []any{10.0}, "enabled": true},
 	}
 
-	// Create user form shows VPC toggle, All Sites toggle, Multi-Site checkboxes with status, and Group checkboxes
+	// Create user form shows VPC toggle, All Sites toggle, Multi-Site checkboxes with status, and C2S Group picker (No Group vs Assign C2S Group)
 	_, form := e.do("GET", "/akun/baru", nil, hx)
-	for _, want := range []string{"Tujuan Akses Client", `name="allow_vpc"`, `name="allow_all_sites"`, "10.10.7.0/24", "site-jkt", "site-sby", "Online", "Offline", `name="allowed_sites"`, "ops-team", `name="groups"`} {
+	for _, want := range []string{"Access Target", `name="allow_vpc"`, `name="allow_all_sites"`, "10.10.7.0/24", "site-jkt", "site-sby", "Online", "Offline", `name="allowed_sites"`, `name="group_mode"`, "No Group", "Assign C2S Group", "ops-team", `name="groups"`} {
 		if !strings.Contains(form, want) {
 			t.Errorf("user form missing %q", want)
 		}
@@ -372,7 +372,7 @@ func TestWizardGuidedInlinePKIForS2SAndC2S(t *testing.T) {
 
 	// 1. S2S Create Wizard renders 4 steps + inline PKI mode selector
 	_, sForm := e.do("GET", "/sites/baru", nil, hx)
-	for _, want := range []string{"data-wizard", "Identity &amp; Auth", "Network &amp; Peering", "Crypto &amp; Review", "Download Config", `name="cert_mode"`, "Create New Certificate Now", "Use Existing Certificate"} {
+	for _, want := range []string{"data-wizard", "Identity &amp; Auth", "Network &amp; Peering", "Crypto &amp; Review", "Download", `name="cert_mode"`, "Create New Certificate Now", "Use Existing Certificate"} {
 		if !strings.Contains(sForm, want) {
 			t.Errorf("S2S wizard form missing %q", want)
 		}
@@ -399,9 +399,9 @@ func TestWizardGuidedInlinePKIForS2SAndC2S(t *testing.T) {
 		}
 	}
 
-	// 3. C2S Create Wizard renders 4 steps + inline PKI mode selector
+	// 3. C2S Create Wizard renders 4 steps + inline PKI mode + C2S Group (No Group / Assign C2S Group) even with 0 groups
 	_, uForm := e.do("GET", "/akun/baru", nil, hx)
-	for _, want := range []string{"data-wizard", "Account &amp; Auth", "Access Target", "Traffic &amp; Review", "Download Profile", `name="cert_mode"`, "Create New Certificate Now"} {
+	for _, want := range []string{"data-wizard", "Account &amp; Auth", "Access &amp; Group", "Traffic &amp; Review", "Download", `name="cert_mode"`, "Create New Certificate Now", `name="group_mode"`, "No Group", "Assign C2S Group", "C2S Groups"} {
 		if !strings.Contains(uForm, want) {
 			t.Errorf("C2S wizard form missing %q", want)
 		}

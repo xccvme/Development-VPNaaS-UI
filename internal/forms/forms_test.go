@@ -322,6 +322,17 @@ func TestUserV2SiteOnlyAndCombo(t *testing.T) {
 	if _, errs := User(vNone, false); errs["allowed_cidrs"] == "" {
 		t.Fatalf("expected error when no destination selected")
 	}
+	// 5. group_mode=none clears groups even if stale group IDs were posted; group_mode=select preserves chosen groups
+	vNoGrp := vals("username", "u1", "allow_vpc_present", "1", "allow_vpc", "0", "allow_vpc", "on", "group_mode", "none", "groups_present", "1", "groups", "30")
+	body, errs = User(vNoGrp, false)
+	if len(errs) != 0 || !reflect.DeepEqual(body["groups"], []int{}) {
+		t.Fatalf("group_mode=none must clear groups: %v %#v", errs, body)
+	}
+	vSelGrp := vals("username", "u1", "allow_vpc_present", "1", "allow_vpc", "0", "allow_vpc", "on", "group_mode", "select", "groups_present", "1", "groups", "30")
+	body, errs = User(vSelGrp, false)
+	if len(errs) != 0 || !reflect.DeepEqual(body["groups"], []int{30}) {
+		t.Fatalf("group_mode=select must keep selected groups: %v %#v", errs, body)
+	}
 }
 
 func TestPolicyV2AndGroupRouteForms(t *testing.T) {

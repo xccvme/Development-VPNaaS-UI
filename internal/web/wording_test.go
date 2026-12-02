@@ -100,9 +100,14 @@ func TestS2SFormSubnets(t *testing.T) {
 	e := setup(t)
 	e.login()
 	_, form := e.do("GET", "/sites/baru", nil, map[string]string{"HX-Request": "true"})
-	for _, want := range []string{"Site LAN Subnets", "IKE ID (opsional)", "PSK", "FIPS"} {
+	for _, want := range []string{"Site LAN Subnets", "IKE ID", "Pre-Shared Key (PSK)", "12–128 chars (leave blank to auto-generate)", "FIPS"} {
 		if !strings.Contains(form, want) {
 			t.Errorf("S2S form missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{"Palo Alto", "Telco", "(opsional"} {
+		if strings.Contains(form, unwanted) {
+			t.Errorf("S2S form should not contain verbose text %q", unwanted)
 		}
 	}
 	ta := regexp.MustCompile(`(?s)<textarea[^>]*name="subnets"[^>]*>(.*?)</textarea>`).FindStringSubmatch(form)

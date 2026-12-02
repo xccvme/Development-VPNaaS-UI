@@ -5,15 +5,14 @@ import "vpnaas/ui-goth/internal/model"
 // ---------- Site-to-Site S2S (/sites) ----------
 
 templ SitesPage(t SiteTable) {
-	@PageHeader("Site-to-Site (S2S)", "Tambahkan Site-A satu per satu hingga Site-N via IPsec/IKEv2 (FIPS). Saat menambah site baru, pilih site yang sudah ada beserta subnet di belakangnya yang ingin dihubungkan.", PrimaryButton("Add Site", "/sites/baru"))
+	@PageHeader("Site-to-Site (S2S)", "Kelola tunnel IPsec/IKEv2 (FIPS) dan peering antar-site.", PrimaryButton("Add Site", "/sites/baru"))
 	@VPNTabs("sites")
 	<details class="mb-4 rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] px-4 py-2 text-sm text-[#495057]" data-s2s-info>
-		<summary class="cursor-pointer select-none font-semibold text-[#2F6BC4]">Panduan koneksi bertahap Site-A → Site-N &amp; NAT di belakang site</summary>
+		<summary class="cursor-pointer select-none font-semibold text-[#2F6BC4]">Quick Guide: Site-A → Site-N &amp; NAT</summary>
 		<ul class="mt-2 list-disc space-y-1 pl-5 text-xs">
-			<li><strong>Mulai dari 1 site (Site-A):</strong> Klik <em>Add Site</em> — ikuti langkah Next → pilih PSK atau buat/pilih sertifikat PKI → atur subnet &amp; peering → langsung unduh konfigurasi <strong>strongSwan</strong> (default, kompatibel hingga 6.1.0) atau <strong>Profile JSON</strong> untuk platform lain.</li>
-			<li><strong>Tambah Site-B..N:</strong> Saat menambah site berikutnya, centang site lama yang boleh saling terhubung (Peer Sites). Antar-site yang tidak dicentang tetap terisolasi (default-deny).</li>
-			<li><strong>NAT / masquerade di sisi site:</strong> Aktifkan agar host LAN di belakang site dapat diakses oleh C2S maupun peer site tanpa perlu route balik manual.</li>
-			<li><strong>OpenStack:</strong> Pastikan port LAN gateway memiliki allowed-address-pairs atau port security sesuai agar paket tidak di-drop anti-spoofing.</li>
+			<li><strong>Step-by-step:</strong> Mulai dari Site-A via <em>Add Site</em> (PSK/PKI → Subnets → Crypto → Download strongSwan / Profile JSON).</li>
+			<li><strong>Peering:</strong> Site baru dapat langsung di-peer ke site lama (default-deny).</li>
+			<li><strong>NAT &amp; OpenStack:</strong> Aktifkan Site NAT jika tidak ada static route balik; pastikan <code>allowed-address-pairs</code> / <code>port security</code> sesuai.</li>
 		</ul>
 	</details>
 	@SitesTable(t)
@@ -115,36 +114,36 @@ templ SitesTable(t SiteTable) {
 }
 
 templ siteNetworkFields(f Form) {
-	@cidrListMax("Site LAN Subnets (Remote TS)", "subnets", f.V("subnets"), "192.168.10.0/24\n192.168.11.0/24", f.E("subnets"), "1–16 CIDR IPv4 di sisi remote/partner (satu per baris atau koma).", true, 16)
-	@cidrListMax("Local Subnets / Proxy ID Override (opsional)", "local_ts", f.V("local_ts"), "Kosong = otomatis (VPC + Peer). Isi mis. 10.10.7.15/32 untuk Proxy ID spesifik (Palo Alto / Telco)", f.E("local_ts"), "Opsional — batasi Encryption Domain (Local TS) hanya ke IP/CIDR tertentu sesuai tabel Communication Flow.", false, 16)
+	@cidrListMax("Site LAN Subnets", "subnets", f.V("subnets"), "192.168.10.0/24", f.E("subnets"), "Remote CIDR (1–16 subnet, per baris/koma).", true, 16)
+	@cidrListMax("Local Subnets / Proxy ID", "local_ts", f.V("local_ts"), "Leave blank for auto (VPC + Peers)", f.E("local_ts"), "", false, 16)
 	<fieldset class="space-y-2 rounded-lg border border-[#DEE2E6] p-3">
-		<legend class="px-1 text-sm font-semibold">Connectivity &amp; Peering (Routing / Firewall)</legend>
+		<legend class="px-1 text-sm font-semibold">Connectivity &amp; Peering</legend>
 		<div>
 			<input type="hidden" name="allow_vpc" value="0"/>
 			<label class="flex items-center gap-2 text-sm font-semibold">
 				<input type="checkbox" name="allow_vpc" value="on" checked?={ f.V("allow_vpc") != "" } class="h-4 w-4 accent-[#2F6BC4]"/>
-				Allow VPC / LAN Server Access
+				Allow VPC / LAN Access
 			</label>
 		</div>
 		<div>
 			<input type="hidden" name="nat" value="0"/>
 			<label class="flex items-center gap-2 text-sm font-semibold">
 				<input type="checkbox" name="nat" value="on" checked?={ f.V("nat") != "" } class="h-4 w-4 accent-[#2F6BC4]"/>
-				NAT / Masquerade di sisi site
+				Site NAT / Masquerade
 			</label>
 		</div>
 		<div>
 			<input type="hidden" name="encap" value="0"/>
 			<label class="flex items-center gap-2 text-sm font-semibold">
 				<input type="checkbox" name="encap" value="on" checked?={ f.V("encap") != "" } class="h-4 w-4 accent-[#2F6BC4]"/>
-				Force UDP 4500 Encapsulation (cloud-friendly)
+				Force UDP 4500 (NAT-T)
 			</label>
-			<span class="mt-1 block pl-6 text-xs font-normal text-[#6C757D]">Matikan jika kedua sisi memakai IP Public statis langsung (mis. Palo Alto / Telco) tanpa NAT.</span>
+			<span class="mt-1 block pl-6 text-xs font-normal text-[#6C757D]">Matikan untuk koneksi IP publik langsung tanpa NAT.</span>
 		</div>
 		<div class="mt-2 border-t border-[#DEE2E6] pt-4">
-			<div class="text-xs font-semibold text-[#212529]">Peer Sites (pilih site yang boleh saling terhubung — default-deny):</div>
+			<div class="text-xs font-semibold text-[#212529]">Peer Sites (default-deny)</div>
 			if len(f.OtherSites()) == 0 {
-				<p class="mt-1 text-xs text-[#6C757D]">Belum ada site lain. Setelah site kedua ditambahkan, daftar site &amp; subnet di belakangnya akan tampil di sini.</p>
+				<p class="mt-1 text-xs text-[#6C757D]">Belum ada site lain.</p>
 			} else {
 				<div class="mt-2 space-y-2">
 					for _, other := range f.OtherSites() {
@@ -163,61 +162,61 @@ templ siteNetworkFields(f Form) {
 
 templ siteCryptoFields(f Form) {
 	<fieldset class="space-y-3 rounded-lg border border-[#DEE2E6] p-3">
-		<legend class="px-1 text-sm font-semibold">Crypto IKEv2 &amp; Enterprise Timers (FIPS 140-2/140-3)</legend>
+		<legend class="px-1 text-sm font-semibold">IKEv2 Crypto &amp; Timers (FIPS)</legend>
 		<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
 			<label class="block text-xs font-semibold text-[#495057]">
 				IKE Proposals (Phase 1)
 				<select name="ike_proposals" class={ inputClass(f.E("ike_proposals")) }>
-					<option value="aes256-sha256-modp2048,aes128-sha256-modp2048" selected?={ f.V("ike_proposals") == "" || f.V("ike_proposals") == "aes256-sha256-modp2048,aes128-sha256-modp2048" }>AES256/AES128-SHA256-DH14 (Default)</option>
-					<option value="aes256-sha256-modp2048" selected?={ f.V("ike_proposals") == "aes256-sha256-modp2048" }>AES256-SHA256-DH14 (modp2048)</option>
-					<option value="aes256-sha384-modp3072" selected?={ f.V("ike_proposals") == "aes256-sha384-modp3072" }>AES256-SHA384-DH15 (modp3072)</option>
-					<option value="aes256-sha512-modp4096" selected?={ f.V("ike_proposals") == "aes256-sha512-modp4096" }>AES256-SHA512-DH16 (modp4096)</option>
-					<option value="aes256gcm16-prfsha384-ecp384" selected?={ f.V("ike_proposals") == "aes256gcm16-prfsha384-ecp384" }>AES256-GCM16-ECP384 (DH20)</option>
+					<option value="aes256-sha256-modp2048,aes128-sha256-modp2048" selected?={ f.V("ike_proposals") == "" || f.V("ike_proposals") == "aes256-sha256-modp2048,aes128-sha256-modp2048" }>AES256/128-SHA256-DH14 (Default)</option>
+					<option value="aes256-sha256-modp2048" selected?={ f.V("ike_proposals") == "aes256-sha256-modp2048" }>AES256-SHA256-DH14</option>
+					<option value="aes256-sha384-modp3072" selected?={ f.V("ike_proposals") == "aes256-sha384-modp3072" }>AES256-SHA384-DH15</option>
+					<option value="aes256-sha512-modp4096" selected?={ f.V("ike_proposals") == "aes256-sha512-modp4096" }>AES256-SHA512-DH16</option>
+					<option value="aes256gcm16-prfsha384-ecp384" selected?={ f.V("ike_proposals") == "aes256gcm16-prfsha384-ecp384" }>AES256-GCM16-ECP384</option>
 				</select>
 			</label>
 			<label class="block text-xs font-semibold text-[#495057]">
 				ESP Proposals (Phase 2)
 				<select name="esp_proposals" class={ inputClass(f.E("esp_proposals")) }>
-					<option value="aes256-sha256,aes128-sha256" selected?={ f.V("esp_proposals") == "" || f.V("esp_proposals") == "aes256-sha256,aes128-sha256" }>AES256/AES128-SHA256 · No PFS (Default)</option>
+					<option value="aes256-sha256,aes128-sha256" selected?={ f.V("esp_proposals") == "" || f.V("esp_proposals") == "aes256-sha256,aes128-sha256" }>AES256/128-SHA256 · No PFS (Default)</option>
 					<option value="aes256-sha256" selected?={ f.V("esp_proposals") == "aes256-sha256" }>AES256-SHA256 · No PFS</option>
-					<option value="aes256-sha256-modp2048" selected?={ f.V("esp_proposals") == "aes256-sha256-modp2048" }>AES256-SHA256-DH14 · PFS Enabled</option>
+					<option value="aes256-sha256-modp2048" selected?={ f.V("esp_proposals") == "aes256-sha256-modp2048" }>AES256-SHA256-DH14 · PFS</option>
 					<option value="aes256-sha384" selected?={ f.V("esp_proposals") == "aes256-sha384" }>AES256-SHA384 · No PFS</option>
 					<option value="aes256gcm16" selected?={ f.V("esp_proposals") == "aes256gcm16" }>AES256-GCM16 · No PFS</option>
-					<option value="aes256gcm16-modp2048" selected?={ f.V("esp_proposals") == "aes256gcm16-modp2048" }>AES256-GCM16-DH14 · PFS Enabled</option>
+					<option value="aes256gcm16-modp2048" selected?={ f.V("esp_proposals") == "aes256gcm16-modp2048" }>AES256-GCM16-DH14 · PFS</option>
 				</select>
 			</label>
 			<label class="block text-xs font-semibold text-[#495057]">
-				IKE Lifetime — Phase 1 (detik)
+				IKE Lifetime (s)
 				<input type="number" name="ike_lifetime" min="1800" max="86400" value={ ternary(f.V("ike_lifetime") != "", f.V("ike_lifetime"), "86400") } class={ inputClass(f.E("ike_lifetime")) }/>
-				<span class="mt-1 block text-xs font-normal text-[#6C757D]">1800–86400s (default 86400 = 24 jam, standar Telco/Palo Alto).</span>
+				<span class="mt-1 block text-xs font-normal text-[#6C757D]">1800–86400s (default 86400)</span>
 				if f.E("ike_lifetime") != "" {
 					<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("ike_lifetime") }</span>
 				}
 			</label>
 			<label class="block text-xs font-semibold text-[#495057]">
-				ESP Lifetime — Phase 2 (detik)
+				ESP Lifetime (s)
 				<input type="number" name="esp_lifetime" min="900" max="86400" value={ ternary(f.V("esp_lifetime") != "", f.V("esp_lifetime"), "86400") } class={ inputClass(f.E("esp_lifetime")) }/>
-				<span class="mt-1 block text-xs font-normal text-[#6C757D]">900–86400s (mis. 86400 = 24 jam, 28800 = 8 jam, 3600 = 1 jam).</span>
+				<span class="mt-1 block text-xs font-normal text-[#6C757D]">900–86400s (default 86400)</span>
 				if f.E("esp_lifetime") != "" {
 					<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("esp_lifetime") }</span>
 				}
 			</label>
 			<label class="block text-xs font-semibold text-[#495057]">
-				Tunnel Start Action
+				Start Action
 				<select name="start_action" class={ inputClass(f.E("start_action")) }>
-					<option value="none" selected?={ f.V("start_action") == "" || f.V("start_action") == "none" }>Responder Only (none — default NAT / %any)</option>
-					<option value="start" selected?={ f.V("start_action") == "start" }>Always-On / Auto-Start (start — IP Statis / Telco)</option>
-					<option value="trap" selected?={ f.V("start_action") == "trap" }>On-Demand (trap — IP Statis)</option>
+					<option value="none" selected?={ f.V("start_action") == "" || f.V("start_action") == "none" }>Responder Only (none)</option>
+					<option value="start" selected?={ f.V("start_action") == "start" }>Always-On (start)</option>
+					<option value="trap" selected?={ f.V("start_action") == "trap" }>On-Demand (trap)</option>
 				</select>
-				<span class="mt-1 block text-xs font-normal text-[#6C757D]">Untuk IP Public statis (Palo Alto/Cisco/FortiGate), pilih Always-On agar auto-reconnect.</span>
+				<span class="mt-1 block text-xs font-normal text-[#6C757D]">Untuk Peer IP statis, gunakan Always-On agar auto-reconnect.</span>
 				if f.E("start_action") != "" {
 					<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("start_action") }</span>
 				}
 			</label>
 			<label class="block text-xs font-semibold text-[#495057]">
-				DPD Delay (detik)
+				DPD Delay (s)
 				<input type="number" name="dpd_delay" min="10" max="300" value={ ternary(f.V("dpd_delay") != "", f.V("dpd_delay"), "30") } class={ inputClass(f.E("dpd_delay")) }/>
-				<span class="mt-1 block text-xs font-normal text-[#6C757D]">10–300s (default 30s; auto-restart saat mode start/trap).</span>
+				<span class="mt-1 block text-xs font-normal text-[#6C757D]">10–300s (default 30)</span>
 				if f.E("dpd_delay") != "" {
 					<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("dpd_delay") }</span>
 				}
@@ -231,22 +230,22 @@ templ SiteForm(f Form) {
 		@ModalWide("Add Site S2S") {
 			<form hx-post="/sites" hx-target="#modal" data-wizard="site" data-initial-step={ f.InitialStep() } class="space-y-4">
 				<div class="wizard-steps" aria-label="Add Site Steps">
-					<button type="button" class="wizard-step is-active" data-wizard-pill="1"><span class="wizard-step-num">1</span><span>Identity &amp; Auth (PKI)</span></button>
+					<button type="button" class="wizard-step is-active" data-wizard-pill="1"><span class="wizard-step-num">1</span><span>Identity &amp; Auth</span></button>
 					<button type="button" class="wizard-step" data-wizard-pill="2"><span class="wizard-step-num">2</span><span>Network &amp; Peering</span></button>
 					<button type="button" class="wizard-step" data-wizard-pill="3"><span class="wizard-step-num">3</span><span>Crypto &amp; Review</span></button>
-					<span class="wizard-step"><span class="wizard-step-num">4</span><span>Download Config</span></span>
+					<span class="wizard-step"><span class="wizard-step-num">4</span><span>Download</span></span>
 				</div>
 				@ErrorBox(f.Err)
 				<div data-wizard-step="1" class="wizard-panel space-y-4">
 					if len(f.OtherSites()) == 0 {
-						<p class="rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]">Site pertama (Site-A): tentukan identitas &amp; autentikasi (PSK atau langsung buat/pilih sertifikat PKI di sini), lanjut Next untuk atur subnet, lalu langsung unduh konfigurasi strongSwan / Profile JSON.</p>
+						<p class="rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]">Site pertama (Site-A): lengkapi identitas &amp; auth, lalu klik Next hingga Download Config.</p>
 					}
 					<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-						@textInput("Site Name", "name", f.V("name"), "mis. site-jakarta", f.E("name"), "Unik: huruf, angka, _ @ . : -", true)
-						@textInput("Public Address (opsional)", "address", f.V("address"), "IPv4/hostname, kosongkan jika NAT (%any)", f.E("address"), "Kosong = %any (spoke memulai koneksi)", false)
+						@textInput("Site Name", "name", f.V("name"), "site-jakarta", f.E("name"), "", true)
+						@textInput("Peer Address", "address", f.V("address"), "IPv4 / hostname (leave blank for %any)", f.E("address"), "", false)
 					</div>
 					<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-						@textInput("IKE ID (opsional)", "ike_id", f.V("ike_id"), "otomatis (<nama>@vpnaas) atau IP Peer", f.E("ike_id"), "Palo Alto / Cisco / FortiGate: isi IP Public Peer (mis. 202.3.211.59).", false)
+						@textInput("IKE ID", "ike_id", f.V("ike_id"), "Auto (<name>@vpnaas) or Peer IP", f.E("ike_id"), "", false)
 						<label class="block text-sm font-semibold text-[#212529]">
 							Auth Method
 							<select name="auth_method" data-auth-select class={ inputClass(f.E("auth_method")) }>
@@ -259,7 +258,7 @@ templ SiteForm(f Form) {
 						</label>
 					</div>
 					<div data-show-auth="psk">
-						@field("PSK (opsional bila Auth PSK)", "psk", "", "password", f.E("psk"), "12–128 karakter (mendukung simbol * # & $ % ^ ~ @ !). Kosongkan = generate otomatis.", false)
+						@field("Pre-Shared Key (PSK)", "psk", "", "password", f.E("psk"), "12–128 chars (leave blank to auto-generate)", false)
 					</div>
 					<div data-show-auth="pubkey" hidden>
 						@inlinePKISelector(f, "site")
@@ -272,11 +271,11 @@ templ SiteForm(f Form) {
 					@siteCryptoFields(f)
 					@enabledBox(f.Enabled)
 					<div class="rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] p-4 text-xs space-y-1">
-						<div class="mb-2 text-sm font-semibold text-[#212529]">Ringkasan Site S2S</div>
-						<div><strong>Site &amp; Address:</strong> <span class="font-mono" data-summary-field="name">—</span></div>
-						<div><strong>Auth / PKI:</strong> <span data-summary-field="auth">—</span></div>
-						<div><strong>Site Subnets:</strong> <span class="font-mono" data-summary-field="subnets">—</span></div>
-						<div><strong>Connectivity &amp; Peering:</strong> <span data-summary-field="peering">—</span></div>
+						<div class="mb-2 text-sm font-semibold text-[#212529]">Summary</div>
+						<div><strong>Site &amp; Peer:</strong> <span class="font-mono" data-summary-field="name">—</span></div>
+						<div><strong>Auth:</strong> <span data-summary-field="auth">—</span></div>
+						<div><strong>Subnets:</strong> <span class="font-mono" data-summary-field="subnets">—</span></div>
+						<div><strong>Peering:</strong> <span data-summary-field="peering">—</span></div>
 						<div><strong>Timers &amp; Mode:</strong> <span class="font-mono" data-summary-field="crypto">—</span></div>
 					</div>
 				</div>
@@ -285,7 +284,7 @@ templ SiteForm(f Form) {
 					<div class="flex items-center gap-2">
 						<button type="button" data-wizard-prev hidden class="rounded-full border border-[#CED4DA] px-5 py-2 text-sm font-semibold hover:bg-[#F8F9FA]">← Back</button>
 						<button type="button" data-wizard-next class="rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]">Next →</button>
-						<button type="submit" data-wizard-submit hidden class="rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]">Create Site &amp; Continue →</button>
+						<button type="submit" data-wizard-submit hidden class="rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]">Create Site →</button>
 					</div>
 				</div>
 			</form>
@@ -295,9 +294,9 @@ templ SiteForm(f Form) {
 			<form hx-put={ idURL("/sites", f.ID, "") } hx-target="#modal" class="space-y-4">
 				@ErrorBox(f.Err)
 				<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-					@textInput("Site Name", "name", f.V("name"), "mis. site-jakarta", f.E("name"), "Unik: huruf, angka, _ @ . : -", true)
-					@textInput("Public Address (opsional)", "address", f.V("address"), "IPv4/hostname, kosongkan jika NAT (%any)", f.E("address"), "Kosong = %any (spoke memulai koneksi)", false)
-					@textInput("IKE ID (opsional)", "ike_id", f.V("ike_id"), "otomatis (<nama>@vpnaas) atau IP Peer", f.E("ike_id"), "Palo Alto / Cisco / FortiGate: isi IP Public Peer.", false)
+					@textInput("Site Name", "name", f.V("name"), "site-jakarta", f.E("name"), "", true)
+					@textInput("Peer Address", "address", f.V("address"), "IPv4 / hostname (leave blank for %any)", f.E("address"), "", false)
+					@textInput("IKE ID", "ike_id", f.V("ike_id"), "Auto (<name>@vpnaas) or Peer IP", f.E("ike_id"), "", false)
 					<label class="block text-sm font-semibold text-[#212529]">
 						Auth Method
 						<select name="auth_method" data-auth-select class={ inputClass(f.E("auth_method")) }>
@@ -310,7 +309,7 @@ templ SiteForm(f Form) {
 					</label>
 				</div>
 				<div data-show-auth="psk">
-					@field("PSK (opsional bila Auth PSK)", "psk", "", "password", f.E("psk"), "Kosongkan = tidak diubah (12–128 karakter, mendukung * # & $ % ^ ~ @ !)", false)
+					@field("Pre-Shared Key (PSK)", "psk", "", "password", f.E("psk"), "Leave blank to keep current PSK", false)
 				</div>
 				<div data-show-auth="pubkey" hidden>
 					@inlinePKISelector(f, "site")
@@ -328,25 +327,21 @@ templ SiteDownloadModal(d SiteDownloadData) {
 	@ModalWide(ternary(d.AfterCreate, "Site Ready — Download Configuration: "+d.Site.Name, "Download Configuration: "+d.Site.Name)) {
 		if d.AfterCreate {
 			<div class="wizard-steps" aria-label="Add Site Steps">
-				<span class="wizard-step is-done"><span class="wizard-step-num">✓</span><span>Identity &amp; Auth (PKI)</span></span>
+				<span class="wizard-step is-done"><span class="wizard-step-num">✓</span><span>Identity &amp; Auth</span></span>
 				<span class="wizard-step is-done"><span class="wizard-step-num">✓</span><span>Network &amp; Peering</span></span>
 				<span class="wizard-step is-done"><span class="wizard-step-num">✓</span><span>Crypto &amp; Review</span></span>
-				<span class="wizard-step is-active"><span class="wizard-step-num">4</span><span>Download Config</span></span>
+				<span class="wizard-step is-active"><span class="wizard-step-num">4</span><span>Download</span></span>
 			</div>
 			<div class="mb-4 rounded-lg border border-[#BADBCC] bg-[#E6F4EA] px-4 py-3 text-sm text-[#1E7B34]">
-				<strong>Site S2S berhasil dibuat!</strong> Pilih vendor &amp; software di bawah ini untuk mengunduh file konfigurasi perangkat sisi site.
+				<strong>Site created.</strong> Pilih vendor &amp; format di bawah untuk download konfigurasi.
 			</div>
 		}
 		@ErrorBox(d.Err)
 		if d.Err == "" {
 			<div class="space-y-4 text-sm" data-aws-download data-site-id={ itoa(d.Site.ID) }>
-				<p class="text-xs text-[#495057]">
-					Pilih konfigurasi sesuai perangkat gateway di sisi site Anda. Default menggunakan <strong>strongSwan (Linux, kompatibel hingga 6.1.0, IKEv2)</strong>, atau pilih <strong>Profile JSON</strong> untuk konfigurasi manual pada platform lain.
-				</p>
 				<div class="space-y-3 rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] p-4">
 					<label class="block text-sm font-semibold text-[#212529]">
 						Vendor
-						<span class="block text-xs font-normal text-[#6C757D]">Perangkat / software VPN di sisi site (default: strongSwan).</span>
 						<select data-dl-vendor class={ inputClass("") }>
 							<option value="strongswan" selected>strongSwan</option>
 							<option value="generic_json">Generic / Other Platform (Profile JSON)</option>
@@ -354,36 +349,33 @@ templ SiteDownloadModal(d SiteDownloadData) {
 					</label>
 					<label class="block text-sm font-semibold text-[#212529]">
 						Platform
-						<span class="block text-xs font-normal text-[#6C757D]">Sistem operasi atau kelas perangkat gateway.</span>
 						<select data-dl-platform class={ inputClass("") }>
 							<option value="linux" selected>Linux (Debian / Ubuntu / RHEL)</option>
 						</select>
 					</label>
 					<label class="block text-sm font-semibold text-[#212529]">
 						Software
-						<span class="block text-xs font-normal text-[#6C757D]">Versi software / format konfigurasi yang kompatibel.</span>
 						<select data-dl-software class={ inputClass("") }>
-							<option value="swanctl" selected>strongSwan 5.8+ / 6.x (swanctl — compatible up to 6.1.0)</option>
+							<option value="swanctl" selected>strongSwan 5.8+ / 6.x (swanctl, up to 6.1.0)</option>
 							<option value="ipsec_conf">strongSwan 5.5.1–5.7.x (legacy ipsec.conf)</option>
 						</select>
 					</label>
 					<label class="block text-sm font-semibold text-[#212529]">
 						IKE Version
-						<span class="block text-xs font-normal text-[#6C757D]">Protokol IKE yang digunakan oleh VPNaaS Gateway (FIPS).</span>
 						<select data-dl-ike class={ inputClass("") }>
-							<option value="ikev2" selected>IKEv2 (FIPS 140-2/140-3)</option>
+							<option value="ikev2" selected>IKEv2 (FIPS)</option>
 						</select>
 					</label>
 					<p class="rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]" data-dl-hint>
-						Default &amp; direkomendasikan. Simpan ke /etc/swanctl/conf.d/ lalu jalankan: sudo swanctl --load-all
+						Recommended. Save to /etc/swanctl/conf.d/ and run: sudo swanctl --load-all
 					</p>
 					<div class="flex flex-wrap items-center gap-2 pt-4 border-t border-[#DEE2E6]">
 						<a data-dl-link href={ templ.URL(siteDownloadURL(d.Site.ID, "swanctl")) } download class="rounded-full bg-[#2F6BC4] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2559A8]">Download Configuration</a>
-						<a href={ templ.URL(siteDownloadURL(d.Site.ID, "json")) } download class="rounded-full border border-[#CED4DA] bg-white px-4 py-2 text-sm font-semibold text-[#212529] hover:bg-[#F8F9FA]">Download Profile JSON (.json)</a>
+						<a href={ templ.URL(siteDownloadURL(d.Site.ID, "json")) } download class="rounded-full border border-[#CED4DA] bg-white px-4 py-2 text-sm font-semibold text-[#212529] hover:bg-[#F8F9FA]">Profile JSON (.json)</a>
 					</div>
 				</div>
 				<div class="rounded-lg border border-[#DEE2E6] p-3">
-					<div class="mb-2 text-xs font-semibold text-[#495057]">X.509 Certificates (Root CA &amp; Site Cert)</div>
+					<div class="mb-2 text-xs font-semibold text-[#495057]">X.509 Certificates</div>
 					<div class="flex flex-wrap gap-2">
 						<a href="/unduh/pki/ca.crt" download class="rounded-full border border-[#CED4DA] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Root CA (.crt)</a>
 						if d.Site.CertID != nil {
@@ -435,14 +427,14 @@ templ SiteConfigureModal(d SiteConfigureData) {
 					}
 				</div>
 				<div>
-					<div class="mb-2 text-xs font-semibold text-[#495057]">Download Device Config (Default: strongSwan 5.8+/6.x up to 6.1.0, atau Profile JSON untuk Platform Lain)</div>
+					<div class="mb-2 text-xs font-semibold text-[#495057]">Device Configuration</div>
 					<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
 						<a href={ templ.URL(siteDownloadURL(d.Site.ID, "swanctl")) } download class="rounded-lg bg-[#2F6BC4] px-3 py-2.5 text-center font-semibold text-white hover:bg-[#2559A8]">strongSwan (.conf) — Default</a>
 						<a href={ templ.URL(siteDownloadURL(d.Site.ID, "json")) } download class="rounded-lg border border-[#CED4DA] px-3 py-2.5 text-center font-semibold text-[#212529] hover:bg-[#F8F9FA]">Profile JSON (.json)</a>
 					</div>
 				</div>
 				<div class="rounded-lg border border-[#DEE2E6] p-3">
-					<div class="mb-2 text-xs font-semibold text-[#495057]">X.509 Certificates (Root CA &amp; Site Cert)</div>
+					<div class="mb-2 text-xs font-semibold text-[#495057]">X.509 Certificates</div>
 					<div class="flex flex-wrap gap-2">
 						<a href="/unduh/pki/ca.crt" download class="rounded-full border border-[#CED4DA] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Root CA (.crt)</a>
 						<a href="/unduh/pki/ca.pem" download class="rounded-full border border-[#CED4DA] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Root CA (.pem)</a>
@@ -454,7 +446,7 @@ templ SiteConfigureModal(d SiteConfigureData) {
 					</div>
 				</div>
 				<p class="rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]">
-					<strong>Zero-Touch Narrowing (strongSwan):</strong> Konfigurasi <code>strongSwan (.conf)</code> memakai IKEv2 narrowing otomatis (kompatibel 5.8+ s.d. 6.1.0) — saat Site-B..N atau C2S baru diizinkan mengakses site ini, Hub memicu renegosiasi otomatis tanpa mengubah konfigurasi di sisi site. Untuk router/firewall platform lain, gunakan <code>Profile JSON (.json)</code>.
+					<strong>strongSwan (.conf)</strong> kompatibel 5.8+ s.d. 6.1.0 (auto-narrowing). Untuk platform lain gunakan <strong>Profile JSON (.json)</strong>.
 				</p>
 			</div>
 		}
@@ -532,9 +524,9 @@ templ GroupForm(f Form) {
 			class="space-y-4"
 		>
 			@ErrorBox(f.Err)
-			@field("Group Name", "name", f.V("name"), "text", f.E("name"), "mis. devops, finance", true)
-			@field("Description (opsional)", "description", f.V("description"), "text", f.E("description"), "", false)
-			@cidrListMax("Allowed CIDRs (VPC / LAN)", "allowed_cidrs", f.V("allowed_cidrs"), "10.10.7.0/24", f.E("allowed_cidrs"), "Satu CIDR per baris atau koma (opsional, maks. 16).", false, 16)
+			@field("Group Name", "name", f.V("name"), "text", f.E("name"), "devops", true)
+			@field("Description", "description", f.V("description"), "text", f.E("description"), "", false)
+			@cidrListMax("Allowed CIDRs", "allowed_cidrs", f.V("allowed_cidrs"), "10.10.7.0/24", f.E("allowed_cidrs"), "", false, 16)
 			if len(f.Sites) > 0 {
 				<fieldset class="space-y-2 rounded-lg border border-[#DEE2E6] p-3">
 					<legend class="px-1 text-sm font-semibold">Allowed Multi-Sites</legend>
@@ -640,15 +632,15 @@ templ RouteForm(f Form) {
 			class="space-y-4"
 		>
 			@ErrorBox(f.Err)
-			@field("Route Name", "name", f.V("name"), "text", f.E("name"), "mis. to-db-subnet", true)
-			@field("Destination CIDR", "destination_cidr", f.V("destination_cidr"), "text", f.E("destination_cidr"), "mis. 10.120.0.0/24 (tanpa /0)", true)
-			@field("Gateway IPv4 (opsional)", "gateway", f.V("gateway"), "text", f.E("gateway"), "mis. 10.10.7.1 — kosongkan untuk menghapus gateway", false)
-			@field("Interface (opsional)", "interface", f.V("interface"), "text", f.E("interface"), "mis. ens8 — kosongkan untuk menghapus interface", false)
+			@field("Route Name", "name", f.V("name"), "text", f.E("name"), "to-db-subnet", true)
+			@field("Destination CIDR", "destination_cidr", f.V("destination_cidr"), "text", f.E("destination_cidr"), "10.120.0.0/24", true)
+			@field("Gateway IPv4", "gateway", f.V("gateway"), "text", f.E("gateway"), "10.10.7.1", false)
+			@field("Interface", "interface", f.V("interface"), "text", f.E("interface"), "ens8", false)
 			if len(f.Sites) > 0 {
 				<label class="block text-sm font-semibold">
-					Target Site (opsional — jika subnet di belakang site S2S)
+					Target Site
 					<select name="site_id" class={ inputClass(f.E("site_id")) }>
-						<option value="">— Tanpa site (route lokal Linux) —</option>
+						<option value="">— Local Linux route —</option>
 						for _, st := range f.Sites {
 							<option value={ itoa(st.ID) } selected?={ f.V("site_id") == itoa(st.ID) }>{ st.Name } ({ model.Join(st.EffectiveSubnetList()) })</option>
 						}
@@ -658,8 +650,8 @@ templ RouteForm(f Form) {
 					}
 				</label>
 			}
-			@field("Metric", "metric", ternary(f.V("metric") != "", f.V("metric"), "100"), "text", f.E("metric"), "1–65535 (default 100)", false)
-			@field("Description (opsional)", "description", f.V("description"), "text", f.E("description"), "Catatan tujuan route", false)
+			@field("Metric", "metric", ternary(f.V("metric") != "", f.V("metric"), "100"), "text", f.E("metric"), "1–65535", false)
+			@field("Description", "description", f.V("description"), "text", f.E("description"), "", false)
 			@enabledBox(f.Enabled)
 			@formFooter(ternary(f.Edit(), "Save", "Add"))
 		</form>
@@ -760,23 +752,23 @@ templ CertIssueForm(f Form) {
 	@Modal("Issue Certificate X.509") {
 		<form hx-post="/pki/certs" hx-target="#modal" class="space-y-4">
 			@ErrorBox(f.Err)
-			@field("Certificate Name", "name", f.V("name"), "text", f.E("name"), "mis. alice-laptop atau site-jkt", true)
-			@field("SAN / Identity (opsional)", "san", f.V("san"), "text", f.E("san"), "mis. alice@dcloud.id (kosong = <nama>@vpnaas)", false)
+			@field("Certificate Name", "name", f.V("name"), "text", f.E("name"), "alice-laptop / site-jkt", true)
+			@field("SAN / Identity", "san", f.V("san"), "text", f.E("san"), "Auto (<name>@vpnaas)", false)
 			<label class="block text-sm font-semibold">
 				Target Type
 				<select name="target_type" class={ inputClass(f.E("target_type")) }>
 					<option value="user" selected?={ f.V("target_type") != "site" }>Client C2S (clientAuth)</option>
-					<option value="site" selected?={ f.V("target_type") == "site" }>Gateway Site S2S (clientAuth + serverAuth)</option>
+					<option value="site" selected?={ f.V("target_type") == "site" }>Site S2S (clientAuth + serverAuth)</option>
 				</select>
 			</label>
 			<div class="space-y-2 rounded-lg border border-[#DEE2E6] p-3">
-				<div class="text-sm font-semibold text-[#212529]">Validity Period</div>
+				<div class="text-sm font-semibold text-[#212529]">Validity</div>
 				<input type="hidden" name="no_expiration" value="0"/>
 				<label class="flex items-center gap-2 text-sm font-semibold">
 					<input type="checkbox" name="no_expiration" value="on" checked?={ f.V("no_expiration") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
-					<span>No Expiration (tanpa masa kedaluwarsa)</span>
+					<span>No Expiration</span>
 				</label>
-				@field("Validity (days)", "validity_days", ternary(f.V("validity_days") != "", f.V("validity_days"), "365"), "text", f.E("validity_days"), "1–3650 hari (diabaikan jika No Expiration dicentang)", false)
+				@field("Validity (days)", "validity_days", ternary(f.V("validity_days") != "", f.V("validity_days"), "365"), "text", f.E("validity_days"), "1–3650", false)
 			</div>
 			@formFooter("Issue")
 		</form>
@@ -846,7 +838,7 @@ templ TokenForm(f Form) {
 					<option value="admin" selected?={ f.V("role") == "admin" }>admin (akses penuh)</option>
 				</select>
 			</label>
-			@field("Masa Berlaku (hari, opsional)", "expires_days", f.V("expires_days"), "text", f.E("expires_days"), "Kosongkan = tidak kedaluwarsa (1–3650)", false)
+			@field("Expires (days)", "expires_days", f.V("expires_days"), "text", f.E("expires_days"), "1–3650 (leave blank = never)", false)
 			@formFooter("Buat Token")
 		</form>
 	}

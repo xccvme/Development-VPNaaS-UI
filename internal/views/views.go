@@ -217,6 +217,19 @@ func (f Form) Checked(field string, id int) bool {
 	}
 	return f.SelectedIDs[field][id]
 }
+func (f Form) HasSelected(field string) bool {
+	return f.SelectedIDs != nil && len(f.SelectedIDs[field]) > 0
+}
+func (f Form) GroupMode() string {
+	switch f.V("group_mode") {
+	case "select", "none":
+		return f.V("group_mode")
+	}
+	if f.HasSelected("groups") {
+		return "select"
+	}
+	return "none"
+}
 func (f Form) OtherSites() []model.MultiSite {
 	out := []model.MultiSite{}
 	for _, st := range f.Sites {

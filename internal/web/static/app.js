@@ -163,6 +163,17 @@
     const noExp = root.querySelector('input[type="checkbox"][name="cert_no_expiration"]');
     const days = root.querySelector('input[name="cert_validity_days"]');
     if (noExp && days) days.disabled = noExp.checked;
+
+    const groupModeChecked = root.querySelector('input[name="group_mode"]:checked');
+    if (groupModeChecked) {
+      const gm = groupModeChecked.value;
+      root.querySelectorAll('[data-show-group-mode]').forEach((panel) => {
+        panel.hidden = (panel.getAttribute('data-show-group-mode') !== gm);
+      });
+      if (gm === 'none') {
+        root.querySelectorAll('input[type="checkbox"][name="groups"]').forEach((cb) => { cb.checked = false; });
+      }
+    }
   }
 
   function updateSummary(form) {
@@ -222,18 +233,21 @@
         }
       }
       const targets = [];
-      if ((form.querySelector('input[type="checkbox"][name="allow_vpc"]') || {}).checked) targets.push('VPC / LAN Server');
-      if ((form.querySelector('input[type="checkbox"][name="allow_all_sites"]') || {}).checked) targets.push('All Sites S2S');
+      if ((form.querySelector('input[type="checkbox"][name="allow_vpc"]') || {}).checked) targets.push('VPC / LAN');
+      if ((form.querySelector('input[type="checkbox"][name="allow_all_sites"]') || {}).checked) targets.push('All Sites');
       form.querySelectorAll('input[name="allowed_sites"]:checked').forEach((cb) => targets.push('Site: ' + (cb.getAttribute('data-label') || cb.value)));
-      form.querySelectorAll('input[name="groups"]:checked').forEach((cb) => targets.push('Group: ' + (cb.getAttribute('data-label') || cb.value)));
+      const gm = (form.querySelector('input[name="group_mode"]:checked') || {}).value || 'none';
+      const checkedGroups = gm === 'select' ? Array.from(form.querySelectorAll('input[name="groups"]:checked')).map((cb) => cb.getAttribute('data-label') || cb.value) : [];
+      if (checkedGroups.length) targets.push('Group: ' + checkedGroups.join(', '));
       const cidrs = ((form.querySelector('[name="allowed_cidrs"]') || {}).value || '').split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean);
       if (cidrs.length) targets.push('CIDR: ' + cidrs.join(', '));
-      const mode = (form.querySelector('[name="traffic_mode"]') || {}).value === 'full' ? 'Full tunnel' : 'Split tunnel (default)';
+      const mode = (form.querySelector('[name="traffic_mode"]') || {}).value === 'full' ? 'Full tunnel' : 'Split tunnel';
       const maxS = (form.querySelector('[name="max_sessions"]') || {}).value || '3';
       set('username', uname);
       set('auth', authText);
-      set('targets', targets.length ? targets.join(' · ') : 'Belum dipilih');
-      set('mode', mode + ' · Maks. ' + maxS + ' perangkat');
+      set('group', checkedGroups.length ? checkedGroups.join(', ') : 'No Group');
+      set('targets', targets.length ? targets.join(' · ') : 'None');
+      set('mode', mode + ' · Max ' + maxS + ' sessions');
     }
   }
 
@@ -293,15 +307,15 @@
     strongswan: {
       platforms: [{ value: 'linux', label: 'Linux (Debian / Ubuntu / RHEL)' }],
       software: [
-        { value: 'swanctl', label: 'strongSwan 5.8+ / 6.x (swanctl — compatible up to 6.1.0)', hint: 'Default & direkomendasikan. Simpan ke /etc/swanctl/conf.d/ lalu jalankan: sudo swanctl --load-all' },
-        { value: 'ipsec_conf', label: 'strongSwan 5.5.1–5.7.x (legacy ipsec.conf)', hint: 'Format kompatibilitas lama (/etc/ipsec.conf & /etc/ipsec.secrets) untuk OS Linux versi lama.' }
+        { value: 'swanctl', label: 'strongSwan 5.8+ / 6.x (swanctl, up to 6.1.0)', hint: 'Recommended. Save to /etc/swanctl/conf.d/ and run: sudo swanctl --load-all' },
+        { value: 'ipsec_conf', label: 'strongSwan 5.5.1–5.7.x (legacy ipsec.conf)', hint: 'Legacy format (/etc/ipsec.conf & /etc/ipsec.secrets).' }
       ]
     },
     generic_json: {
-      platforms: [{ value: 'other', label: 'Other Platforms (MikroTik, FortiGate, Cisco, OPNsense, dll.)' }],
+      platforms: [{ value: 'other', label: 'Other Platforms (Manual / Cross-Platform)' }],
       software: [
-        { value: 'json', label: 'Profile JSON (.json) — Universal Manual Config', hint: 'Berisi seluruh parameter IKEv2 FIPS, subnet, kredensial/CA dalam format JSON terstruktur untuk konfigurasi manual atau otomasi.' },
-        { value: 'generic', label: 'Manual Configuration Sheet (.conf)', hint: 'Lembar teks panduan parameter IKEv2 Phase 1/2, Traffic Selectors, dan NAT bypass.' }
+        { value: 'json', label: 'Profile JSON (.json)', hint: 'Structured IKEv2 FIPS parameters, subnets, and credentials/CA for manual setup.' },
+        { value: 'generic', label: 'Manual Config Sheet (.conf)', hint: 'Plain-text IKEv2 Phase 1/2, Traffic Selectors, and NAT bypass guide.' }
       ]
     }
   };
@@ -366,7 +380,7 @@
 
   document.addEventListener('change', (e) => {
     if (!(e.target instanceof Element)) return;
-    if (e.target.matches('[data-auth-select], input[name="cert_mode"], input[name="cert_no_expiration"]')) {
+    if (e.target.matches('[data-auth-select], input[name="cert_mode"], input[name="cert_no_expiration"], input[name="group_mode"]')) {
       const form = e.target.closest('form');
       if (form) {
         syncAuthPanels(form);

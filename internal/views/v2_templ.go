@@ -29,7 +29,7 @@ func SitesPage(t SiteTable) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = PageHeader("Site-to-Site (S2S)", "Tambahkan Site-A satu per satu hingga Site-N via IPsec/IKEv2 (FIPS). Saat menambah site baru, pilih site yang sudah ada beserta subnet di belakangnya yang ingin dihubungkan.", PrimaryButton("Add Site", "/sites/baru")).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = PageHeader("Site-to-Site (S2S)", "Kelola tunnel IPsec/IKEv2 (FIPS) dan peering antar-site.", PrimaryButton("Add Site", "/sites/baru")).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -37,7 +37,7 @@ func SitesPage(t SiteTable) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<details class=\"mb-4 rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] px-4 py-2 text-sm text-[#495057]\" data-s2s-info><summary class=\"cursor-pointer select-none font-semibold text-[#2F6BC4]\">Panduan koneksi bertahap Site-A → Site-N &amp; NAT di belakang site</summary><ul class=\"mt-2 list-disc space-y-1 pl-5 text-xs\"><li><strong>Mulai dari 1 site (Site-A):</strong> Klik <em>Add Site</em> — ikuti langkah Next → pilih PSK atau buat/pilih sertifikat PKI → atur subnet &amp; peering → langsung unduh konfigurasi <strong>strongSwan</strong> (default, kompatibel hingga 6.1.0) atau <strong>Profile JSON</strong> untuk platform lain.</li><li><strong>Tambah Site-B..N:</strong> Saat menambah site berikutnya, centang site lama yang boleh saling terhubung (Peer Sites). Antar-site yang tidak dicentang tetap terisolasi (default-deny).</li><li><strong>NAT / masquerade di sisi site:</strong> Aktifkan agar host LAN di belakang site dapat diakses oleh C2S maupun peer site tanpa perlu route balik manual.</li><li><strong>OpenStack:</strong> Pastikan port LAN gateway memiliki allowed-address-pairs atau port security sesuai agar paket tidak di-drop anti-spoofing.</li></ul></details>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<details class=\"mb-4 rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] px-4 py-2 text-sm text-[#495057]\" data-s2s-info><summary class=\"cursor-pointer select-none font-semibold text-[#2F6BC4]\">Quick Guide: Site-A → Site-N &amp; NAT</summary><ul class=\"mt-2 list-disc space-y-1 pl-5 text-xs\"><li><strong>Step-by-step:</strong> Mulai dari Site-A via <em>Add Site</em> (PSK/PKI → Subnets → Crypto → Download strongSwan / Profile JSON).</li><li><strong>Peering:</strong> Site baru dapat langsung di-peer ke site lama (default-deny).</li><li><strong>NAT &amp; OpenStack:</strong> Aktifkan Site NAT jika tidak ada static route balik; pastikan <code>allowed-address-pairs</code> / <code>port security</code> sesuai.</li></ul></details>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -140,7 +140,7 @@ func SitesTable(t SiteTable) templ.Component {
 				var templ_7745c5c3_Var3 string
 				templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(s.Name)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 49, Col: 18}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 48, Col: 18}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 				if templ_7745c5c3_Err != nil {
@@ -153,7 +153,7 @@ func SitesTable(t SiteTable) templ.Component {
 				var templ_7745c5c3_Var4 string
 				templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(itoa(s.ID))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 52, Col: 31}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 51, Col: 31}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 				if templ_7745c5c3_Err != nil {
@@ -178,7 +178,7 @@ func SitesTable(t SiteTable) templ.Component {
 				var templ_7745c5c3_Var5 string
 				templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(s.IKEID)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 56, Col: 69}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 55, Col: 69}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 				if templ_7745c5c3_Err != nil {
@@ -196,7 +196,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var6 string
 					templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(n)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 60, Col: 18}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 59, Col: 18}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 					if templ_7745c5c3_Err != nil {
@@ -220,7 +220,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var7 string
 					templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(s.Address)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 66, Col: 22}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 65, Col: 22}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 					if templ_7745c5c3_Err != nil {
@@ -238,7 +238,7 @@ func SitesTable(t SiteTable) templ.Component {
 				var templ_7745c5c3_Var8 string
 				templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(ternary(s.NATOn(), "on", "off"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 68, Col: 50}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 67, Col: 50}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 				if templ_7745c5c3_Err != nil {
@@ -262,7 +262,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var9 string
 					templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(pn)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 77, Col: 110}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 76, Col: 110}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 					if templ_7745c5c3_Err != nil {
@@ -291,7 +291,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var10 string
 					templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(string(s.HubLocalTS))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 84, Col: 94}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 83, Col: 94}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 					if templ_7745c5c3_Err != nil {
@@ -317,7 +317,7 @@ func SitesTable(t SiteTable) templ.Component {
 				var templ_7745c5c3_Var11 string
 				templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(s.LastConnectDisplay())
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 89, Col: 80}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 88, Col: 80}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 				if templ_7745c5c3_Err != nil {
@@ -335,7 +335,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var12 string
 					templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(s.DisplayRemoteHost())
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 91, Col: 76}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 90, Col: 76}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 					if templ_7745c5c3_Err != nil {
@@ -354,7 +354,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var13 string
 					templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(model.Bytes(s.BytesIn))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 94, Col: 80}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 93, Col: 80}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
 					if templ_7745c5c3_Err != nil {
@@ -367,7 +367,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var14 string
 					templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(model.Bytes(s.BytesOut))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 94, Col: 115}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 93, Col: 115}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 					if templ_7745c5c3_Err != nil {
@@ -401,7 +401,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var16 string
 					templ_7745c5c3_Var16, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/sites", s.ID, "/configure")).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 99, Col: 92}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 98, Col: 92}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var16)
 					if templ_7745c5c3_Err != nil {
@@ -414,7 +414,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var17 string
 					templ_7745c5c3_Var17, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/sites", s.ID, "/download")).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 100, Col: 91}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 99, Col: 91}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var17)
 					if templ_7745c5c3_Err != nil {
@@ -427,7 +427,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var18 string
 					templ_7745c5c3_Var18, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL(siteDownloadURL(s.ID, "swanctl"))).ResolveURL(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 101, Col: 79}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 100, Col: 79}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var18)
 					if templ_7745c5c3_Err != nil {
@@ -440,7 +440,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var19 string
 					templ_7745c5c3_Var19, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL(siteDownloadURL(s.ID, "json"))).ResolveURL(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 102, Col: 76}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 101, Col: 76}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var19)
 					if templ_7745c5c3_Err != nil {
@@ -453,7 +453,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var20 string
 					templ_7745c5c3_Var20, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/sites", s.ID, "/disconnect")).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 104, Col: 93}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 103, Col: 93}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var20)
 					if templ_7745c5c3_Err != nil {
@@ -466,7 +466,7 @@ func SitesTable(t SiteTable) templ.Component {
 					var templ_7745c5c3_Var21 string
 					templ_7745c5c3_Var21, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/sites", s.ID, "/hapus")).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 105, Col: 108}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 104, Col: 108}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var21)
 					if templ_7745c5c3_Err != nil {
@@ -517,15 +517,15 @@ func siteNetworkFields(f Form) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = cidrListMax("Site LAN Subnets (Remote TS)", "subnets", f.V("subnets"), "192.168.10.0/24\n192.168.11.0/24", f.E("subnets"), "1–16 CIDR IPv4 di sisi remote/partner (satu per baris atau koma).", true, 16).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = cidrListMax("Site LAN Subnets", "subnets", f.V("subnets"), "192.168.10.0/24", f.E("subnets"), "Remote CIDR (1–16 subnet, per baris/koma).", true, 16).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = cidrListMax("Local Subnets / Proxy ID Override (opsional)", "local_ts", f.V("local_ts"), "Kosong = otomatis (VPC + Peer). Isi mis. 10.10.7.15/32 untuk Proxy ID spesifik (Palo Alto / Telco)", f.E("local_ts"), "Opsional — batasi Encryption Domain (Local TS) hanya ke IP/CIDR tertentu sesuai tabel Communication Flow.", false, 16).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = cidrListMax("Local Subnets / Proxy ID", "local_ts", f.V("local_ts"), "Leave blank for auto (VPC + Peers)", f.E("local_ts"), "", false, 16).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<fieldset class=\"space-y-2 rounded-lg border border-[#DEE2E6] p-3\"><legend class=\"px-1 text-sm font-semibold\">Connectivity &amp; Peering (Routing / Firewall)</legend><div><input type=\"hidden\" name=\"allow_vpc\" value=\"0\"> <label class=\"flex items-center gap-2 text-sm font-semibold\"><input type=\"checkbox\" name=\"allow_vpc\" value=\"on\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<fieldset class=\"space-y-2 rounded-lg border border-[#DEE2E6] p-3\"><legend class=\"px-1 text-sm font-semibold\">Connectivity &amp; Peering</legend><div><input type=\"hidden\" name=\"allow_vpc\" value=\"0\"> <label class=\"flex items-center gap-2 text-sm font-semibold\"><input type=\"checkbox\" name=\"allow_vpc\" value=\"on\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -535,7 +535,7 @@ func siteNetworkFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, " class=\"h-4 w-4 accent-[#2F6BC4]\"> Allow VPC / LAN Server Access</label></div><div><input type=\"hidden\" name=\"nat\" value=\"0\"> <label class=\"flex items-center gap-2 text-sm font-semibold\"><input type=\"checkbox\" name=\"nat\" value=\"on\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, " class=\"h-4 w-4 accent-[#2F6BC4]\"> Allow VPC / LAN Access</label></div><div><input type=\"hidden\" name=\"nat\" value=\"0\"> <label class=\"flex items-center gap-2 text-sm font-semibold\"><input type=\"checkbox\" name=\"nat\" value=\"on\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -545,7 +545,7 @@ func siteNetworkFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, " class=\"h-4 w-4 accent-[#2F6BC4]\"> NAT / Masquerade di sisi site</label></div><div><input type=\"hidden\" name=\"encap\" value=\"0\"> <label class=\"flex items-center gap-2 text-sm font-semibold\"><input type=\"checkbox\" name=\"encap\" value=\"on\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, " class=\"h-4 w-4 accent-[#2F6BC4]\"> Site NAT / Masquerade</label></div><div><input type=\"hidden\" name=\"encap\" value=\"0\"> <label class=\"flex items-center gap-2 text-sm font-semibold\"><input type=\"checkbox\" name=\"encap\" value=\"on\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -555,12 +555,12 @@ func siteNetworkFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, " class=\"h-4 w-4 accent-[#2F6BC4]\"> Force UDP 4500 Encapsulation (cloud-friendly)</label> <span class=\"mt-1 block pl-6 text-xs font-normal text-[#6C757D]\">Matikan jika kedua sisi memakai IP Public statis langsung (mis. Palo Alto / Telco) tanpa NAT.</span></div><div class=\"mt-2 border-t border-[#DEE2E6] pt-4\"><div class=\"text-xs font-semibold text-[#212529]\">Peer Sites (pilih site yang boleh saling terhubung — default-deny):</div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, " class=\"h-4 w-4 accent-[#2F6BC4]\"> Force UDP 4500 (NAT-T)</label> <span class=\"mt-1 block pl-6 text-xs font-normal text-[#6C757D]\">Matikan untuk koneksi IP publik langsung tanpa NAT.</span></div><div class=\"mt-2 border-t border-[#DEE2E6] pt-4\"><div class=\"text-xs font-semibold text-[#212529]\">Peer Sites (default-deny)</div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(f.OtherSites()) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "<p class=\"mt-1 text-xs text-[#6C757D]\">Belum ada site lain. Setelah site kedua ditambahkan, daftar site &amp; subnet di belakangnya akan tampil di sini.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "<p class=\"mt-1 text-xs text-[#6C757D]\">Belum ada site lain.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -577,7 +577,7 @@ func siteNetworkFields(f Form) templ.Component {
 				var templ_7745c5c3_Var23 string
 				templ_7745c5c3_Var23, templ_7745c5c3_Err = templruntime.NewAttributeExpression(itoa(other.ID)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 152, Col: 70}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 151, Col: 70}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var23)
 				if templ_7745c5c3_Err != nil {
@@ -590,7 +590,7 @@ func siteNetworkFields(f Form) templ.Component {
 				var templ_7745c5c3_Var24 string
 				templ_7745c5c3_Var24, templ_7745c5c3_Err = templruntime.NewAttributeExpression(other.Name).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 152, Col: 96}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 151, Col: 96}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var24)
 				if templ_7745c5c3_Err != nil {
@@ -613,7 +613,7 @@ func siteNetworkFields(f Form) templ.Component {
 				var templ_7745c5c3_Var25 string
 				templ_7745c5c3_Var25, templ_7745c5c3_Err = templ.JoinStringErrs(other.Name)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 153, Col: 47}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 152, Col: 47}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var25))
 				if templ_7745c5c3_Err != nil {
@@ -626,7 +626,7 @@ func siteNetworkFields(f Form) templ.Component {
 				var templ_7745c5c3_Var26 string
 				templ_7745c5c3_Var26, templ_7745c5c3_Err = templ.JoinStringErrs(model.Join(other.EffectiveSubnetList()))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 154, Col: 96}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 153, Col: 96}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var26))
 				if templ_7745c5c3_Err != nil {
@@ -675,7 +675,7 @@ func siteCryptoFields(f Form) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<fieldset class=\"space-y-3 rounded-lg border border-[#DEE2E6] p-3\"><legend class=\"px-1 text-sm font-semibold\">Crypto IKEv2 &amp; Enterprise Timers (FIPS 140-2/140-3)</legend><div class=\"grid grid-cols-1 gap-3 md:grid-cols-2\"><label class=\"block text-xs font-semibold text-[#495057]\">IKE Proposals (Phase 1) ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<fieldset class=\"space-y-3 rounded-lg border border-[#DEE2E6] p-3\"><legend class=\"px-1 text-sm font-semibold\">IKEv2 Crypto &amp; Timers (FIPS)</legend><div class=\"grid grid-cols-1 gap-3 md:grid-cols-2\"><label class=\"block text-xs font-semibold text-[#495057]\">IKE Proposals (Phase 1) ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -725,7 +725,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, ">AES256/AES128-SHA256-DH14 (Default)</option> <option value=\"aes256-sha256-modp2048\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, ">AES256/128-SHA256-DH14 (Default)</option> <option value=\"aes256-sha256-modp2048\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -735,7 +735,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, ">AES256-SHA256-DH14 (modp2048)</option> <option value=\"aes256-sha384-modp3072\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, ">AES256-SHA256-DH14</option> <option value=\"aes256-sha384-modp3072\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -745,7 +745,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, ">AES256-SHA384-DH15 (modp3072)</option> <option value=\"aes256-sha512-modp4096\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, ">AES256-SHA384-DH15</option> <option value=\"aes256-sha512-modp4096\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -755,7 +755,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, ">AES256-SHA512-DH16 (modp4096)</option> <option value=\"aes256gcm16-prfsha384-ecp384\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, ">AES256-SHA512-DH16</option> <option value=\"aes256gcm16-prfsha384-ecp384\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -765,7 +765,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 77, ">AES256-GCM16-ECP384 (DH20)</option></select></label> <label class=\"block text-xs font-semibold text-[#495057]\">ESP Proposals (Phase 2) ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 77, ">AES256-GCM16-ECP384</option></select></label> <label class=\"block text-xs font-semibold text-[#495057]\">ESP Proposals (Phase 2) ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -815,7 +815,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, ">AES256/AES128-SHA256 · No PFS (Default)</option> <option value=\"aes256-sha256\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, ">AES256/128-SHA256 · No PFS (Default)</option> <option value=\"aes256-sha256\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -835,7 +835,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, ">AES256-SHA256-DH14 · PFS Enabled</option> <option value=\"aes256-sha384\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, ">AES256-SHA256-DH14 · PFS</option> <option value=\"aes256-sha384\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -865,7 +865,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, ">AES256-GCM16-DH14 · PFS Enabled</option></select></label> <label class=\"block text-xs font-semibold text-[#495057]\">IKE Lifetime — Phase 1 (detik) ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, ">AES256-GCM16-DH14 · PFS</option></select></label> <label class=\"block text-xs font-semibold text-[#495057]\">IKE Lifetime (s) ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -880,7 +880,7 @@ func siteCryptoFields(f Form) templ.Component {
 			var templ_7745c5c3_Var32 string
 			templ_7745c5c3_Var32, templ_7745c5c3_Err = templruntime.NewAttributeExpression(ternary(f.V("ike_lifetime") != "", f.V("ike_lifetime"), "86400")).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 191, Col: 140}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 190, Col: 140}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var32)
 			if templ_7745c5c3_Err != nil {
@@ -918,7 +918,7 @@ func siteCryptoFields(f Form) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 96, "> <span class=\"mt-1 block text-xs font-normal text-[#6C757D]\">1800–86400s (default 86400 = 24 jam, standar Telco/Palo Alto).</span> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 96, "> <span class=\"mt-1 block text-xs font-normal text-[#6C757D]\">1800–86400s (default 86400)</span> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -930,7 +930,7 @@ func siteCryptoFields(f Form) templ.Component {
 			var templ_7745c5c3_Var35 string
 			templ_7745c5c3_Var35, templ_7745c5c3_Err = templ.JoinStringErrs(f.E("ike_lifetime"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 194, Col: 86}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 193, Col: 86}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var35))
 			if templ_7745c5c3_Err != nil {
@@ -941,7 +941,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 99, "</label> <label class=\"block text-xs font-semibold text-[#495057]\">ESP Lifetime — Phase 2 (detik) ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 99, "</label> <label class=\"block text-xs font-semibold text-[#495057]\">ESP Lifetime (s) ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -956,7 +956,7 @@ func siteCryptoFields(f Form) templ.Component {
 			var templ_7745c5c3_Var36 string
 			templ_7745c5c3_Var36, templ_7745c5c3_Err = templruntime.NewAttributeExpression(ternary(f.V("esp_lifetime") != "", f.V("esp_lifetime"), "86400")).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 199, Col: 139}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 198, Col: 139}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var36)
 			if templ_7745c5c3_Err != nil {
@@ -994,7 +994,7 @@ func siteCryptoFields(f Form) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "> <span class=\"mt-1 block text-xs font-normal text-[#6C757D]\">900–86400s (mis. 86400 = 24 jam, 28800 = 8 jam, 3600 = 1 jam).</span> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "> <span class=\"mt-1 block text-xs font-normal text-[#6C757D]\">900–86400s (default 86400)</span> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1006,7 +1006,7 @@ func siteCryptoFields(f Form) templ.Component {
 			var templ_7745c5c3_Var39 string
 			templ_7745c5c3_Var39, templ_7745c5c3_Err = templ.JoinStringErrs(f.E("esp_lifetime"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 202, Col: 86}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 201, Col: 86}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var39))
 			if templ_7745c5c3_Err != nil {
@@ -1017,7 +1017,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "</label> <label class=\"block text-xs font-semibold text-[#495057]\">Tunnel Start Action ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "</label> <label class=\"block text-xs font-semibold text-[#495057]\">Start Action ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1067,7 +1067,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 111, ">Responder Only (none — default NAT / %any)</option> <option value=\"start\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 111, ">Responder Only (none)</option> <option value=\"start\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1077,7 +1077,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, ">Always-On / Auto-Start (start — IP Statis / Telco)</option> <option value=\"trap\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, ">Always-On (start)</option> <option value=\"trap\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1087,7 +1087,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, ">On-Demand (trap — IP Statis)</option></select> <span class=\"mt-1 block text-xs font-normal text-[#6C757D]\">Untuk IP Public statis (Palo Alto/Cisco/FortiGate), pilih Always-On agar auto-reconnect.</span> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, ">On-Demand (trap)</option></select> <span class=\"mt-1 block text-xs font-normal text-[#6C757D]\">Untuk Peer IP statis, gunakan Always-On agar auto-reconnect.</span> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1099,7 +1099,7 @@ func siteCryptoFields(f Form) templ.Component {
 			var templ_7745c5c3_Var42 string
 			templ_7745c5c3_Var42, templ_7745c5c3_Err = templ.JoinStringErrs(f.E("start_action"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 214, Col: 86}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 213, Col: 86}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var42))
 			if templ_7745c5c3_Err != nil {
@@ -1110,7 +1110,7 @@ func siteCryptoFields(f Form) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "</label> <label class=\"block text-xs font-semibold text-[#495057]\">DPD Delay (detik) ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "</label> <label class=\"block text-xs font-semibold text-[#495057]\">DPD Delay (s) ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1125,7 +1125,7 @@ func siteCryptoFields(f Form) templ.Component {
 			var templ_7745c5c3_Var43 string
 			templ_7745c5c3_Var43, templ_7745c5c3_Err = templruntime.NewAttributeExpression(ternary(f.V("dpd_delay") != "", f.V("dpd_delay"), "30")).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 219, Col: 124}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 218, Col: 124}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var43)
 			if templ_7745c5c3_Err != nil {
@@ -1163,7 +1163,7 @@ func siteCryptoFields(f Form) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 122, "> <span class=\"mt-1 block text-xs font-normal text-[#6C757D]\">10–300s (default 30s; auto-restart saat mode start/trap).</span> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 122, "> <span class=\"mt-1 block text-xs font-normal text-[#6C757D]\">10–300s (default 30)</span> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1175,7 +1175,7 @@ func siteCryptoFields(f Form) templ.Component {
 			var templ_7745c5c3_Var46 string
 			templ_7745c5c3_Var46, templ_7745c5c3_Err = templ.JoinStringErrs(f.E("dpd_delay"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 222, Col: 83}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 221, Col: 83}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var46))
 			if templ_7745c5c3_Err != nil {
@@ -1231,13 +1231,13 @@ func SiteForm(f Form) templ.Component {
 				var templ_7745c5c3_Var49 string
 				templ_7745c5c3_Var49, templ_7745c5c3_Err = templruntime.NewAttributeExpression(f.InitialStep()).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 232, Col: 99}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 231, Col: 99}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var49)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "\" class=\"space-y-4\"><div class=\"wizard-steps\" aria-label=\"Add Site Steps\"><button type=\"button\" class=\"wizard-step is-active\" data-wizard-pill=\"1\"><span class=\"wizard-step-num\">1</span><span>Identity &amp; Auth (PKI)</span></button> <button type=\"button\" class=\"wizard-step\" data-wizard-pill=\"2\"><span class=\"wizard-step-num\">2</span><span>Network &amp; Peering</span></button> <button type=\"button\" class=\"wizard-step\" data-wizard-pill=\"3\"><span class=\"wizard-step-num\">3</span><span>Crypto &amp; Review</span></button> <span class=\"wizard-step\"><span class=\"wizard-step-num\">4</span><span>Download Config</span></span></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "\" class=\"space-y-4\"><div class=\"wizard-steps\" aria-label=\"Add Site Steps\"><button type=\"button\" class=\"wizard-step is-active\" data-wizard-pill=\"1\"><span class=\"wizard-step-num\">1</span><span>Identity &amp; Auth</span></button> <button type=\"button\" class=\"wizard-step\" data-wizard-pill=\"2\"><span class=\"wizard-step-num\">2</span><span>Network &amp; Peering</span></button> <button type=\"button\" class=\"wizard-step\" data-wizard-pill=\"3\"><span class=\"wizard-step-num\">3</span><span>Crypto &amp; Review</span></button> <span class=\"wizard-step\"><span class=\"wizard-step-num\">4</span><span>Download</span></span></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1250,7 +1250,7 @@ func SiteForm(f Form) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				if len(f.OtherSites()) == 0 {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 129, "<p class=\"rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]\">Site pertama (Site-A): tentukan identitas &amp; autentikasi (PSK atau langsung buat/pilih sertifikat PKI di sini), lanjut Next untuk atur subnet, lalu langsung unduh konfigurasi strongSwan / Profile JSON.</p>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 129, "<p class=\"rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]\">Site pertama (Site-A): lengkapi identitas &amp; auth, lalu klik Next hingga Download Config.</p>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -1259,11 +1259,11 @@ func SiteForm(f Form) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = textInput("Site Name", "name", f.V("name"), "mis. site-jakarta", f.E("name"), "Unik: huruf, angka, _ @ . : -", true).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = textInput("Site Name", "name", f.V("name"), "site-jakarta", f.E("name"), "", true).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = textInput("Public Address (opsional)", "address", f.V("address"), "IPv4/hostname, kosongkan jika NAT (%any)", f.E("address"), "Kosong = %any (spoke memulai koneksi)", false).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = textInput("Peer Address", "address", f.V("address"), "IPv4 / hostname (leave blank for %any)", f.E("address"), "", false).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1271,7 +1271,7 @@ func SiteForm(f Form) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = textInput("IKE ID (opsional)", "ike_id", f.V("ike_id"), "otomatis (<nama>@vpnaas) atau IP Peer", f.E("ike_id"), "Palo Alto / Cisco / FortiGate: isi IP Public Peer (mis. 202.3.211.59).", false).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = textInput("IKE ID", "ike_id", f.V("ike_id"), "Auto (<name>@vpnaas) or Peer IP", f.E("ike_id"), "", false).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1347,7 +1347,7 @@ func SiteForm(f Form) templ.Component {
 					var templ_7745c5c3_Var52 string
 					templ_7745c5c3_Var52, templ_7745c5c3_Err = templ.JoinStringErrs(f.E("auth_method"))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 257, Col: 88}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 256, Col: 88}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var52))
 					if templ_7745c5c3_Err != nil {
@@ -1362,7 +1362,7 @@ func SiteForm(f Form) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = field("PSK (opsional bila Auth PSK)", "psk", "", "password", f.E("psk"), "12–128 karakter (mendukung simbol * # & $ % ^ ~ @ !). Kosongkan = generate otomatis.", false).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = field("Pre-Shared Key (PSK)", "psk", "", "password", f.E("psk"), "12–128 chars (leave blank to auto-generate)", false).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1394,7 +1394,7 @@ func SiteForm(f Form) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 146, "<div class=\"rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] p-4 text-xs space-y-1\"><div class=\"mb-2 text-sm font-semibold text-[#212529]\">Ringkasan Site S2S</div><div><strong>Site &amp; Address:</strong> <span class=\"font-mono\" data-summary-field=\"name\">—</span></div><div><strong>Auth / PKI:</strong> <span data-summary-field=\"auth\">—</span></div><div><strong>Site Subnets:</strong> <span class=\"font-mono\" data-summary-field=\"subnets\">—</span></div><div><strong>Connectivity &amp; Peering:</strong> <span data-summary-field=\"peering\">—</span></div><div><strong>Timers &amp; Mode:</strong> <span class=\"font-mono\" data-summary-field=\"crypto\">—</span></div></div></div><div class=\"flex items-center justify-between gap-2 border-t border-[#DEE2E6] pt-4\"><button type=\"button\" data-modal-close class=\"rounded-full border border-[#CED4DA] px-5 py-2 text-sm font-semibold hover:bg-[#F8F9FA]\">Cancel</button><div class=\"flex items-center gap-2\"><button type=\"button\" data-wizard-prev hidden class=\"rounded-full border border-[#CED4DA] px-5 py-2 text-sm font-semibold hover:bg-[#F8F9FA]\">← Back</button> <button type=\"button\" data-wizard-next class=\"rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]\">Next →</button> <button type=\"submit\" data-wizard-submit hidden class=\"rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]\">Create Site &amp; Continue →</button></div></div></form>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 146, "<div class=\"rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] p-4 text-xs space-y-1\"><div class=\"mb-2 text-sm font-semibold text-[#212529]\">Summary</div><div><strong>Site &amp; Peer:</strong> <span class=\"font-mono\" data-summary-field=\"name\">—</span></div><div><strong>Auth:</strong> <span data-summary-field=\"auth\">—</span></div><div><strong>Subnets:</strong> <span class=\"font-mono\" data-summary-field=\"subnets\">—</span></div><div><strong>Peering:</strong> <span data-summary-field=\"peering\">—</span></div><div><strong>Timers &amp; Mode:</strong> <span class=\"font-mono\" data-summary-field=\"crypto\">—</span></div></div></div><div class=\"flex items-center justify-between gap-2 border-t border-[#DEE2E6] pt-4\"><button type=\"button\" data-modal-close class=\"rounded-full border border-[#CED4DA] px-5 py-2 text-sm font-semibold hover:bg-[#F8F9FA]\">Cancel</button><div class=\"flex items-center gap-2\"><button type=\"button\" data-wizard-prev hidden class=\"rounded-full border border-[#CED4DA] px-5 py-2 text-sm font-semibold hover:bg-[#F8F9FA]\">← Back</button> <button type=\"button\" data-wizard-next class=\"rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]\">Next →</button> <button type=\"submit\" data-wizard-submit hidden class=\"rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]\">Create Site →</button></div></div></form>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1424,7 +1424,7 @@ func SiteForm(f Form) templ.Component {
 				var templ_7745c5c3_Var54 string
 				templ_7745c5c3_Var54, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/sites", f.ID, "")).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 295, Col: 43}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 294, Col: 43}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var54)
 				if templ_7745c5c3_Err != nil {
@@ -1442,15 +1442,15 @@ func SiteForm(f Form) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = textInput("Site Name", "name", f.V("name"), "mis. site-jakarta", f.E("name"), "Unik: huruf, angka, _ @ . : -", true).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = textInput("Site Name", "name", f.V("name"), "site-jakarta", f.E("name"), "", true).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = textInput("Public Address (opsional)", "address", f.V("address"), "IPv4/hostname, kosongkan jika NAT (%any)", f.E("address"), "Kosong = %any (spoke memulai koneksi)", false).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = textInput("Peer Address", "address", f.V("address"), "IPv4 / hostname (leave blank for %any)", f.E("address"), "", false).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = textInput("IKE ID (opsional)", "ike_id", f.V("ike_id"), "otomatis (<nama>@vpnaas) atau IP Peer", f.E("ike_id"), "Palo Alto / Cisco / FortiGate: isi IP Public Peer.", false).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = textInput("IKE ID", "ike_id", f.V("ike_id"), "Auto (<name>@vpnaas) or Peer IP", f.E("ike_id"), "", false).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1526,7 +1526,7 @@ func SiteForm(f Form) templ.Component {
 					var templ_7745c5c3_Var57 string
 					templ_7745c5c3_Var57, templ_7745c5c3_Err = templ.JoinStringErrs(f.E("auth_method"))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 308, Col: 87}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 307, Col: 87}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var57))
 					if templ_7745c5c3_Err != nil {
@@ -1541,7 +1541,7 @@ func SiteForm(f Form) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = field("PSK (opsional bila Auth PSK)", "psk", "", "password", f.E("psk"), "Kosongkan = tidak diubah (12–128 karakter, mendukung * # & $ % ^ ~ @ !)", false).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = field("Pre-Shared Key (PSK)", "psk", "", "password", f.E("psk"), "Leave blank to keep current PSK", false).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1618,7 +1618,7 @@ func SiteDownloadModal(d SiteDownloadData) templ.Component {
 			}
 			ctx = templ.InitializeContext(ctx)
 			if d.AfterCreate {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 164, "<div class=\"wizard-steps\" aria-label=\"Add Site Steps\"><span class=\"wizard-step is-done\"><span class=\"wizard-step-num\">✓</span><span>Identity &amp; Auth (PKI)</span></span> <span class=\"wizard-step is-done\"><span class=\"wizard-step-num\">✓</span><span>Network &amp; Peering</span></span> <span class=\"wizard-step is-done\"><span class=\"wizard-step-num\">✓</span><span>Crypto &amp; Review</span></span> <span class=\"wizard-step is-active\"><span class=\"wizard-step-num\">4</span><span>Download Config</span></span></div><div class=\"mb-4 rounded-lg border border-[#BADBCC] bg-[#E6F4EA] px-4 py-3 text-sm text-[#1E7B34]\"><strong>Site S2S berhasil dibuat!</strong> Pilih vendor &amp; software di bawah ini untuk mengunduh file konfigurasi perangkat sisi site.</div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 164, "<div class=\"wizard-steps\" aria-label=\"Add Site Steps\"><span class=\"wizard-step is-done\"><span class=\"wizard-step-num\">✓</span><span>Identity &amp; Auth</span></span> <span class=\"wizard-step is-done\"><span class=\"wizard-step-num\">✓</span><span>Network &amp; Peering</span></span> <span class=\"wizard-step is-done\"><span class=\"wizard-step-num\">✓</span><span>Crypto &amp; Review</span></span> <span class=\"wizard-step is-active\"><span class=\"wizard-step-num\">4</span><span>Download</span></span></div><div class=\"mb-4 rounded-lg border border-[#BADBCC] bg-[#E6F4EA] px-4 py-3 text-sm text-[#1E7B34]\"><strong>Site created.</strong> Pilih vendor &amp; format di bawah untuk download konfigurasi.</div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1639,13 +1639,13 @@ func SiteDownloadModal(d SiteDownloadData) templ.Component {
 				var templ_7745c5c3_Var60 string
 				templ_7745c5c3_Var60, templ_7745c5c3_Err = templruntime.NewAttributeExpression(itoa(d.Site.ID)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 342, Col: 82}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 341, Col: 82}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var60)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 167, "\"><p class=\"text-xs text-[#495057]\">Pilih konfigurasi sesuai perangkat gateway di sisi site Anda. Default menggunakan <strong>strongSwan (Linux, kompatibel hingga 6.1.0, IKEv2)</strong>, atau pilih <strong>Profile JSON</strong> untuk konfigurasi manual pada platform lain.</p><div class=\"space-y-3 rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] p-4\"><label class=\"block text-sm font-semibold text-[#212529]\">Vendor <span class=\"block text-xs font-normal text-[#6C757D]\">Perangkat / software VPN di sisi site (default: strongSwan).</span> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 167, "\"><div class=\"space-y-3 rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] p-4\"><label class=\"block text-sm font-semibold text-[#212529]\">Vendor ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1685,7 +1685,7 @@ func SiteDownloadModal(d SiteDownloadData) templ.Component {
 					}
 					templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 170, "><option value=\"strongswan\" selected>strongSwan</option> <option value=\"generic_json\">Generic / Other Platform (Profile JSON)</option></select></label> <label class=\"block text-sm font-semibold text-[#212529]\">Platform <span class=\"block text-xs font-normal text-[#6C757D]\">Sistem operasi atau kelas perangkat gateway.</span> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 170, "><option value=\"strongswan\" selected>strongSwan</option> <option value=\"generic_json\">Generic / Other Platform (Profile JSON)</option></select></label> <label class=\"block text-sm font-semibold text-[#212529]\">Platform ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1725,7 +1725,7 @@ func SiteDownloadModal(d SiteDownloadData) templ.Component {
 					}
 					templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 173, "><option value=\"linux\" selected>Linux (Debian / Ubuntu / RHEL)</option></select></label> <label class=\"block text-sm font-semibold text-[#212529]\">Software <span class=\"block text-xs font-normal text-[#6C757D]\">Versi software / format konfigurasi yang kompatibel.</span> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 173, "><option value=\"linux\" selected>Linux (Debian / Ubuntu / RHEL)</option></select></label> <label class=\"block text-sm font-semibold text-[#212529]\">Software ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1765,7 +1765,7 @@ func SiteDownloadModal(d SiteDownloadData) templ.Component {
 					}
 					templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 176, "><option value=\"swanctl\" selected>strongSwan 5.8+ / 6.x (swanctl — compatible up to 6.1.0)</option> <option value=\"ipsec_conf\">strongSwan 5.5.1–5.7.x (legacy ipsec.conf)</option></select></label> <label class=\"block text-sm font-semibold text-[#212529]\">IKE Version <span class=\"block text-xs font-normal text-[#6C757D]\">Protokol IKE yang digunakan oleh VPNaaS Gateway (FIPS).</span> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 176, "><option value=\"swanctl\" selected>strongSwan 5.8+ / 6.x (swanctl, up to 6.1.0)</option> <option value=\"ipsec_conf\">strongSwan 5.5.1–5.7.x (legacy ipsec.conf)</option></select></label> <label class=\"block text-sm font-semibold text-[#212529]\">IKE Version ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1805,14 +1805,14 @@ func SiteDownloadModal(d SiteDownloadData) templ.Component {
 					}
 					templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 179, "><option value=\"ikev2\" selected>IKEv2 (FIPS 140-2/140-3)</option></select></label><p class=\"rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]\" data-dl-hint>Default &amp; direkomendasikan. Simpan ke /etc/swanctl/conf.d/ lalu jalankan: sudo swanctl --load-all</p><div class=\"flex flex-wrap items-center gap-2 pt-4 border-t border-[#DEE2E6]\"><a data-dl-link href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 179, "><option value=\"ikev2\" selected>IKEv2 (FIPS)</option></select></label><p class=\"rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]\" data-dl-hint>Recommended. Save to /etc/swanctl/conf.d/ and run: sudo swanctl --load-all</p><div class=\"flex flex-wrap items-center gap-2 pt-4 border-t border-[#DEE2E6]\"><a data-dl-link href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var69 string
 				templ_7745c5c3_Var69, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL(siteDownloadURL(d.Site.ID, "swanctl"))).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 381, Col: 77}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 373, Col: 77}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var69)
 				if templ_7745c5c3_Err != nil {
@@ -1825,13 +1825,13 @@ func SiteDownloadModal(d SiteDownloadData) templ.Component {
 				var templ_7745c5c3_Var70 string
 				templ_7745c5c3_Var70, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL(siteDownloadURL(d.Site.ID, "json"))).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 382, Col: 61}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 374, Col: 61}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var70)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 181, "\" download class=\"rounded-full border border-[#CED4DA] bg-white px-4 py-2 text-sm font-semibold text-[#212529] hover:bg-[#F8F9FA]\">Download Profile JSON (.json)</a></div></div><div class=\"rounded-lg border border-[#DEE2E6] p-3\"><div class=\"mb-2 text-xs font-semibold text-[#495057]\">X.509 Certificates (Root CA &amp; Site Cert)</div><div class=\"flex flex-wrap gap-2\"><a href=\"/unduh/pki/ca.crt\" download class=\"rounded-full border border-[#CED4DA] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]\">Root CA (.crt)</a> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 181, "\" download class=\"rounded-full border border-[#CED4DA] bg-white px-4 py-2 text-sm font-semibold text-[#212529] hover:bg-[#F8F9FA]\">Profile JSON (.json)</a></div></div><div class=\"rounded-lg border border-[#DEE2E6] p-3\"><div class=\"mb-2 text-xs font-semibold text-[#495057]\">X.509 Certificates</div><div class=\"flex flex-wrap gap-2\"><a href=\"/unduh/pki/ca.crt\" download class=\"rounded-full border border-[#CED4DA] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]\">Root CA (.crt)</a> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1843,7 +1843,7 @@ func SiteDownloadModal(d SiteDownloadData) templ.Component {
 					var templ_7745c5c3_Var71 string
 					templ_7745c5c3_Var71, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/cert.crt")).ResolveURL(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 390, Col: 84}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 382, Col: 84}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var71)
 					if templ_7745c5c3_Err != nil {
@@ -1856,7 +1856,7 @@ func SiteDownloadModal(d SiteDownloadData) templ.Component {
 					var templ_7745c5c3_Var72 string
 					templ_7745c5c3_Var72, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/key.key")).ResolveURL(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 391, Col: 83}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 383, Col: 83}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var72)
 					if templ_7745c5c3_Err != nil {
@@ -1869,7 +1869,7 @@ func SiteDownloadModal(d SiteDownloadData) templ.Component {
 					var templ_7745c5c3_Var73 string
 					templ_7745c5c3_Var73, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/bundle.p12")).ResolveURL(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 392, Col: 86}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 384, Col: 86}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var73)
 					if templ_7745c5c3_Err != nil {
@@ -1932,7 +1932,7 @@ func SiteDownloadModal(d SiteDownloadData) templ.Component {
 			var templ_7745c5c3_Var76 string
 			templ_7745c5c3_Var76, templ_7745c5c3_Err = templ.JoinStringErrs(ternary(d.AfterCreate, "Done", "Close"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 399, Col: 298}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 391, Col: 298}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var76))
 			if templ_7745c5c3_Err != nil {
@@ -1993,7 +1993,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var79 string
 				templ_7745c5c3_Var79, templ_7745c5c3_Err = templ.JoinStringErrs(d.Site.Name)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 411, Col: 47}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 403, Col: 47}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var79))
 				if templ_7745c5c3_Err != nil {
@@ -2022,7 +2022,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var80 string
 				templ_7745c5c3_Var80, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/sites", d.Site.ID, "/download")).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 417, Col: 76}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 409, Col: 76}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var80)
 				if templ_7745c5c3_Err != nil {
@@ -2035,7 +2035,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var81 string
 				templ_7745c5c3_Var81, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/sites", d.Site.ID, "/ubah")).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 418, Col: 72}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 410, Col: 72}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var81)
 				if templ_7745c5c3_Err != nil {
@@ -2048,7 +2048,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var82 string
 				templ_7745c5c3_Var82, templ_7745c5c3_Err = templ.JoinStringErrs(ternary(d.HubPublicIP != "", d.HubPublicIP, "—"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 422, Col: 106}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 414, Col: 106}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var82))
 				if templ_7745c5c3_Err != nil {
@@ -2061,7 +2061,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var83 string
 				templ_7745c5c3_Var83, templ_7745c5c3_Err = templ.JoinStringErrs(ternary(d.HubPublicIP != "", d.HubPublicIP, "—"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 423, Col: 96}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 415, Col: 96}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var83))
 				if templ_7745c5c3_Err != nil {
@@ -2074,7 +2074,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var84 string
 				templ_7745c5c3_Var84, templ_7745c5c3_Err = templ.JoinStringErrs(d.Site.IKEID)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 423, Col: 150}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 415, Col: 150}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var84))
 				if templ_7745c5c3_Err != nil {
@@ -2087,7 +2087,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var85 string
 				templ_7745c5c3_Var85, templ_7745c5c3_Err = templ.JoinStringErrs(ternary(d.Site.IKEProposals != "", d.Site.IKEProposals, "aes256-sha256-modp2048"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 424, Col: 127}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 416, Col: 127}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var85))
 				if templ_7745c5c3_Err != nil {
@@ -2100,7 +2100,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var86 string
 				templ_7745c5c3_Var86, templ_7745c5c3_Err = templ.JoinStringErrs(itoa(d.Site.IKELifetimeSec()))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 424, Col: 173}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 416, Col: 173}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var86))
 				if templ_7745c5c3_Err != nil {
@@ -2113,7 +2113,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var87 string
 				templ_7745c5c3_Var87, templ_7745c5c3_Err = templ.JoinStringErrs(itoa(d.Site.DPDDelay))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 424, Col: 207}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 416, Col: 207}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var87))
 				if templ_7745c5c3_Err != nil {
@@ -2126,7 +2126,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var88 string
 				templ_7745c5c3_Var88, templ_7745c5c3_Err = templ.JoinStringErrs(ternary(d.Site.ESPProposals != "", d.Site.ESPProposals, "aes256-sha256"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 425, Col: 116}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 417, Col: 116}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var88))
 				if templ_7745c5c3_Err != nil {
@@ -2139,7 +2139,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var89 string
 				templ_7745c5c3_Var89, templ_7745c5c3_Err = templ.JoinStringErrs(itoa(d.Site.ESPLifetimeSec()))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 425, Col: 162}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 417, Col: 162}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var89))
 				if templ_7745c5c3_Err != nil {
@@ -2152,7 +2152,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var90 string
 				templ_7745c5c3_Var90, templ_7745c5c3_Err = templ.JoinStringErrs(d.Site.StartActionLabel())
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 426, Col: 67}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 418, Col: 67}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var90))
 				if templ_7745c5c3_Err != nil {
@@ -2165,7 +2165,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var91 string
 				templ_7745c5c3_Var91, templ_7745c5c3_Err = templ.JoinStringErrs(ternary(d.Site.Encap == nil || *d.Site.Encap, "forced", "auto"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 426, Col: 171}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 418, Col: 171}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var91))
 				if templ_7745c5c3_Err != nil {
@@ -2178,7 +2178,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var92 string
 				templ_7745c5c3_Var92, templ_7745c5c3_Err = templ.JoinStringErrs(model.Join(d.Site.EffectiveSubnetList()))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 427, Col: 84}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 419, Col: 84}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var92))
 				if templ_7745c5c3_Err != nil {
@@ -2191,7 +2191,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var93 string
 				templ_7745c5c3_Var93, templ_7745c5c3_Err = templ.JoinStringErrs(ternary(d.Site.NATOn(), "on", "off"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 427, Col: 156}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 419, Col: 156}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var93))
 				if templ_7745c5c3_Err != nil {
@@ -2204,7 +2204,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var94 string
 				templ_7745c5c3_Var94, templ_7745c5c3_Err = templ.JoinStringErrs(string(d.Site.HubLocalTS))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 428, Col: 80}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 420, Col: 80}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var94))
 				if templ_7745c5c3_Err != nil {
@@ -2217,7 +2217,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var95 string
 				templ_7745c5c3_Var95, templ_7745c5c3_Err = templ.JoinStringErrs(d.Site.LastConnectDisplay())
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 429, Col: 70}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 421, Col: 70}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var95))
 				if templ_7745c5c3_Err != nil {
@@ -2235,7 +2235,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 					var templ_7745c5c3_Var96 string
 					templ_7745c5c3_Var96, templ_7745c5c3_Err = templ.JoinStringErrs(model.Join(d.PeerNames))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 431, Col: 65}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 423, Col: 65}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var96))
 					if templ_7745c5c3_Err != nil {
@@ -2254,7 +2254,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 					var templ_7745c5c3_Var97 string
 					templ_7745c5c3_Var97, templ_7745c5c3_Err = templ.JoinStringErrs(d.Cert.Name)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 434, Col: 59}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 426, Col: 59}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var97))
 					if templ_7745c5c3_Err != nil {
@@ -2267,7 +2267,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 					var templ_7745c5c3_Var98 string
 					templ_7745c5c3_Var98, templ_7745c5c3_Err = templ.JoinStringErrs(d.Cert.SAN)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 434, Col: 80}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 426, Col: 80}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var98))
 					if templ_7745c5c3_Err != nil {
@@ -2280,7 +2280,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 					var templ_7745c5c3_Var99 string
 					templ_7745c5c3_Var99, templ_7745c5c3_Err = templ.JoinStringErrs(d.Cert.Serial)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 434, Col: 109}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 426, Col: 109}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var99))
 					if templ_7745c5c3_Err != nil {
@@ -2291,14 +2291,14 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 217, "</div><div><div class=\"mb-2 text-xs font-semibold text-[#495057]\">Download Device Config (Default: strongSwan 5.8+/6.x up to 6.1.0, atau Profile JSON untuk Platform Lain)</div><div class=\"grid grid-cols-1 gap-2 sm:grid-cols-2\"><a href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 217, "</div><div><div class=\"mb-2 text-xs font-semibold text-[#495057]\">Device Configuration</div><div class=\"grid grid-cols-1 gap-2 sm:grid-cols-2\"><a href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var100 string
 				templ_7745c5c3_Var100, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL(siteDownloadURL(d.Site.ID, "swanctl"))).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 440, Col: 64}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 432, Col: 64}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var100)
 				if templ_7745c5c3_Err != nil {
@@ -2311,13 +2311,13 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 				var templ_7745c5c3_Var101 string
 				templ_7745c5c3_Var101, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL(siteDownloadURL(d.Site.ID, "json"))).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 441, Col: 61}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 433, Col: 61}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var101)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 219, "\" download class=\"rounded-lg border border-[#CED4DA] px-3 py-2.5 text-center font-semibold text-[#212529] hover:bg-[#F8F9FA]\">Profile JSON (.json)</a></div></div><div class=\"rounded-lg border border-[#DEE2E6] p-3\"><div class=\"mb-2 text-xs font-semibold text-[#495057]\">X.509 Certificates (Root CA &amp; Site Cert)</div><div class=\"flex flex-wrap gap-2\"><a href=\"/unduh/pki/ca.crt\" download class=\"rounded-full border border-[#CED4DA] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]\">Root CA (.crt)</a> <a href=\"/unduh/pki/ca.pem\" download class=\"rounded-full border border-[#CED4DA] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]\">Root CA (.pem)</a> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 219, "\" download class=\"rounded-lg border border-[#CED4DA] px-3 py-2.5 text-center font-semibold text-[#212529] hover:bg-[#F8F9FA]\">Profile JSON (.json)</a></div></div><div class=\"rounded-lg border border-[#DEE2E6] p-3\"><div class=\"mb-2 text-xs font-semibold text-[#495057]\">X.509 Certificates</div><div class=\"flex flex-wrap gap-2\"><a href=\"/unduh/pki/ca.crt\" download class=\"rounded-full border border-[#CED4DA] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]\">Root CA (.crt)</a> <a href=\"/unduh/pki/ca.pem\" download class=\"rounded-full border border-[#CED4DA] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]\">Root CA (.pem)</a> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2329,7 +2329,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 					var templ_7745c5c3_Var102 string
 					templ_7745c5c3_Var102, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/cert.crt")).ResolveURL(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 450, Col: 84}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 442, Col: 84}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var102)
 					if templ_7745c5c3_Err != nil {
@@ -2342,7 +2342,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 					var templ_7745c5c3_Var103 string
 					templ_7745c5c3_Var103, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/key.key")).ResolveURL(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 451, Col: 83}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 443, Col: 83}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var103)
 					if templ_7745c5c3_Err != nil {
@@ -2355,7 +2355,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 					var templ_7745c5c3_Var104 string
 					templ_7745c5c3_Var104, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/bundle.p12")).ResolveURL(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 452, Col: 86}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 444, Col: 86}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var104)
 					if templ_7745c5c3_Err != nil {
@@ -2366,7 +2366,7 @@ func SiteConfigureModal(d SiteConfigureData) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 224, "</div></div><p class=\"rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]\"><strong>Zero-Touch Narrowing (strongSwan):</strong> Konfigurasi <code>strongSwan (.conf)</code> memakai IKEv2 narrowing otomatis (kompatibel 5.8+ s.d. 6.1.0) — saat Site-B..N atau C2S baru diizinkan mengakses site ini, Hub memicu renegosiasi otomatis tanpa mengubah konfigurasi di sisi site. Untuk router/firewall platform lain, gunakan <code>Profile JSON (.json)</code>.</p></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 224, "</div></div><p class=\"rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]\"><strong>strongSwan (.conf)</strong> kompatibel 5.8+ s.d. 6.1.0 (auto-narrowing). Untuk platform lain gunakan <strong>Profile JSON (.json)</strong>.</p></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2502,7 +2502,7 @@ func GroupsTable(t GroupTable) templ.Component {
 				var templ_7745c5c3_Var107 string
 				templ_7745c5c3_Var107, templ_7745c5c3_Err = templ.JoinStringErrs(g.Name)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 500, Col: 59}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 492, Col: 59}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var107))
 				if templ_7745c5c3_Err != nil {
@@ -2520,7 +2520,7 @@ func GroupsTable(t GroupTable) templ.Component {
 					var templ_7745c5c3_Var108 string
 					templ_7745c5c3_Var108, templ_7745c5c3_Err = templ.JoinStringErrs(g.Description)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 502, Col: 61}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 494, Col: 61}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var108))
 					if templ_7745c5c3_Err != nil {
@@ -2538,7 +2538,7 @@ func GroupsTable(t GroupTable) templ.Component {
 				var templ_7745c5c3_Var109 string
 				templ_7745c5c3_Var109, templ_7745c5c3_Err = templ.JoinStringErrs(model.Join(g.AllowedCIDRs))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 505, Col: 76}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 497, Col: 76}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var109))
 				if templ_7745c5c3_Err != nil {
@@ -2551,7 +2551,7 @@ func GroupsTable(t GroupTable) templ.Component {
 				var templ_7745c5c3_Var110 string
 				templ_7745c5c3_Var110, templ_7745c5c3_Err = templ.JoinStringErrs(model.Join(namesFromIDs(g.AllowedSites, t.SiteNames)))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 506, Col: 93}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 498, Col: 93}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var110))
 				if templ_7745c5c3_Err != nil {
@@ -2588,7 +2588,7 @@ func GroupsTable(t GroupTable) templ.Component {
 					var templ_7745c5c3_Var112 string
 					templ_7745c5c3_Var112, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/grup", g.ID, "/ubah")).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 510, Col: 86}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 502, Col: 86}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var112)
 					if templ_7745c5c3_Err != nil {
@@ -2601,7 +2601,7 @@ func GroupsTable(t GroupTable) templ.Component {
 					var templ_7745c5c3_Var113 string
 					templ_7745c5c3_Var113, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/grup", g.ID, "/hapus")).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 511, Col: 107}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 503, Col: 107}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var113)
 					if templ_7745c5c3_Err != nil {
@@ -2676,7 +2676,7 @@ func GroupForm(f Form) templ.Component {
 				var templ_7745c5c3_Var116 string
 				templ_7745c5c3_Var116, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/grup", f.ID, "")).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 527, Col: 37}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 519, Col: 37}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var116)
 				if templ_7745c5c3_Err != nil {
@@ -2700,15 +2700,15 @@ func GroupForm(f Form) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = field("Group Name", "name", f.V("name"), "text", f.E("name"), "mis. devops, finance", true).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = field("Group Name", "name", f.V("name"), "text", f.E("name"), "devops", true).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = field("Description (opsional)", "description", f.V("description"), "text", f.E("description"), "", false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = field("Description", "description", f.V("description"), "text", f.E("description"), "", false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = cidrListMax("Allowed CIDRs (VPC / LAN)", "allowed_cidrs", f.V("allowed_cidrs"), "10.10.7.0/24", f.E("allowed_cidrs"), "Satu CIDR per baris atau koma (opsional, maks. 16).", false, 16).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = cidrListMax("Allowed CIDRs", "allowed_cidrs", f.V("allowed_cidrs"), "10.10.7.0/24", f.E("allowed_cidrs"), "", false, 16).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2725,7 +2725,7 @@ func GroupForm(f Form) templ.Component {
 					var templ_7745c5c3_Var117 string
 					templ_7745c5c3_Var117, templ_7745c5c3_Err = templruntime.NewAttributeExpression(itoa(st.ID)).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 543, Col: 70}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 535, Col: 70}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var117)
 					if templ_7745c5c3_Err != nil {
@@ -2748,7 +2748,7 @@ func GroupForm(f Form) templ.Component {
 					var templ_7745c5c3_Var118 string
 					templ_7745c5c3_Var118, templ_7745c5c3_Err = templ.JoinStringErrs(st.Name)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 544, Col: 44}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 536, Col: 44}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var118))
 					if templ_7745c5c3_Err != nil {
@@ -2761,7 +2761,7 @@ func GroupForm(f Form) templ.Component {
 					var templ_7745c5c3_Var119 string
 					templ_7745c5c3_Var119, templ_7745c5c3_Err = templ.JoinStringErrs(model.Join(st.EffectiveSubnetList()))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 545, Col: 93}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 537, Col: 93}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var119))
 					if templ_7745c5c3_Err != nil {
@@ -2920,7 +2920,7 @@ func RoutesTable(t RouteTable) templ.Component {
 				var templ_7745c5c3_Var122 string
 				templ_7745c5c3_Var122, templ_7745c5c3_Err = templ.JoinStringErrs(r.Name)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 589, Col: 67}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 581, Col: 67}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var122))
 				if templ_7745c5c3_Err != nil {
@@ -2933,7 +2933,7 @@ func RoutesTable(t RouteTable) templ.Component {
 				var templ_7745c5c3_Var123 string
 				templ_7745c5c3_Var123, templ_7745c5c3_Err = templ.JoinStringErrs(r.DestinationCIDR)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 590, Col: 67}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 582, Col: 67}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var123))
 				if templ_7745c5c3_Err != nil {
@@ -2951,7 +2951,7 @@ func RoutesTable(t RouteTable) templ.Component {
 					var templ_7745c5c3_Var124 string
 					templ_7745c5c3_Var124, templ_7745c5c3_Err = templ.JoinStringErrs(r.Gateway)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 593, Col: 31}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 585, Col: 31}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var124))
 					if templ_7745c5c3_Err != nil {
@@ -2970,7 +2970,7 @@ func RoutesTable(t RouteTable) templ.Component {
 					var templ_7745c5c3_Var125 string
 					templ_7745c5c3_Var125, templ_7745c5c3_Err = templ.JoinStringErrs(r.Interface)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 596, Col: 33}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 588, Col: 33}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var125))
 					if templ_7745c5c3_Err != nil {
@@ -2989,7 +2989,7 @@ func RoutesTable(t RouteTable) templ.Component {
 					var templ_7745c5c3_Var126 string
 					templ_7745c5c3_Var126, templ_7745c5c3_Err = templ.JoinStringErrs(model.Join(namesFromIDs([]int{*r.SiteID}, t.SiteNames)))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 599, Col: 78}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 591, Col: 78}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var126))
 					if templ_7745c5c3_Err != nil {
@@ -3007,7 +3007,7 @@ func RoutesTable(t RouteTable) templ.Component {
 				var templ_7745c5c3_Var127 string
 				templ_7745c5c3_Var127, templ_7745c5c3_Err = templ.JoinStringErrs(itoa(r.Metric))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 602, Col: 64}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 594, Col: 64}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var127))
 				if templ_7745c5c3_Err != nil {
@@ -3044,7 +3044,7 @@ func RoutesTable(t RouteTable) templ.Component {
 					var templ_7745c5c3_Var129 string
 					templ_7745c5c3_Var129, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/routing", r.ID, "/ubah")).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 608, Col: 89}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 600, Col: 89}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var129)
 					if templ_7745c5c3_Err != nil {
@@ -3057,7 +3057,7 @@ func RoutesTable(t RouteTable) templ.Component {
 					var templ_7745c5c3_Var130 string
 					templ_7745c5c3_Var130, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/routing", r.ID, "/hapus")).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 609, Col: 110}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 601, Col: 110}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var130)
 					if templ_7745c5c3_Err != nil {
@@ -3091,7 +3091,7 @@ func RoutesTable(t RouteTable) templ.Component {
 			var templ_7745c5c3_Var131 string
 			templ_7745c5c3_Var131, templ_7745c5c3_Err = templ.JoinStringErrs(itoa(len(t.KernelRoutes)))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 620, Col: 133}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 612, Col: 133}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var131))
 			if templ_7745c5c3_Err != nil {
@@ -3105,7 +3105,7 @@ func RoutesTable(t RouteTable) templ.Component {
 				var templ_7745c5c3_Var132 string
 				templ_7745c5c3_Var132, templ_7745c5c3_Err = templ.JoinStringErrs(formatKernelRoute(kr) + "\n")
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 623, Col: 36}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 615, Col: 36}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var132))
 				if templ_7745c5c3_Err != nil {
@@ -3166,7 +3166,7 @@ func RouteForm(f Form) templ.Component {
 				var templ_7745c5c3_Var135 string
 				templ_7745c5c3_Var135, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/routing", f.ID, "")).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 635, Col: 40}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 627, Col: 40}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var135)
 				if templ_7745c5c3_Err != nil {
@@ -3190,24 +3190,24 @@ func RouteForm(f Form) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = field("Route Name", "name", f.V("name"), "text", f.E("name"), "mis. to-db-subnet", true).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = field("Route Name", "name", f.V("name"), "text", f.E("name"), "to-db-subnet", true).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = field("Destination CIDR", "destination_cidr", f.V("destination_cidr"), "text", f.E("destination_cidr"), "mis. 10.120.0.0/24 (tanpa /0)", true).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = field("Destination CIDR", "destination_cidr", f.V("destination_cidr"), "text", f.E("destination_cidr"), "10.120.0.0/24", true).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = field("Gateway IPv4 (opsional)", "gateway", f.V("gateway"), "text", f.E("gateway"), "mis. 10.10.7.1 — kosongkan untuk menghapus gateway", false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = field("Gateway IPv4", "gateway", f.V("gateway"), "text", f.E("gateway"), "10.10.7.1", false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = field("Interface (opsional)", "interface", f.V("interface"), "text", f.E("interface"), "mis. ens8 — kosongkan untuk menghapus interface", false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = field("Interface", "interface", f.V("interface"), "text", f.E("interface"), "ens8", false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if len(f.Sites) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 290, "<label class=\"block text-sm font-semibold\">Target Site (opsional — jika subnet di belakang site S2S) ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 290, "<label class=\"block text-sm font-semibold\">Target Site ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3247,7 +3247,7 @@ func RouteForm(f Form) templ.Component {
 					}
 					templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 293, "><option value=\"\">— Tanpa site (route lokal Linux) —</option> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 293, "><option value=\"\">— Local Linux route —</option> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3259,7 +3259,7 @@ func RouteForm(f Form) templ.Component {
 					var templ_7745c5c3_Var138 string
 					templ_7745c5c3_Var138, templ_7745c5c3_Err = templruntime.NewAttributeExpression(itoa(st.ID)).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 653, Col: 34}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 645, Col: 34}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var138)
 					if templ_7745c5c3_Err != nil {
@@ -3282,7 +3282,7 @@ func RouteForm(f Form) templ.Component {
 					var templ_7745c5c3_Var139 string
 					templ_7745c5c3_Var139, templ_7745c5c3_Err = templ.JoinStringErrs(st.Name)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 653, Col: 90}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 645, Col: 90}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var139))
 					if templ_7745c5c3_Err != nil {
@@ -3295,7 +3295,7 @@ func RouteForm(f Form) templ.Component {
 					var templ_7745c5c3_Var140 string
 					templ_7745c5c3_Var140, templ_7745c5c3_Err = templ.JoinStringErrs(model.Join(st.EffectiveSubnetList()))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 653, Col: 132}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 645, Col: 132}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var140))
 					if templ_7745c5c3_Err != nil {
@@ -3318,7 +3318,7 @@ func RouteForm(f Form) templ.Component {
 					var templ_7745c5c3_Var141 string
 					templ_7745c5c3_Var141, templ_7745c5c3_Err = templ.JoinStringErrs(f.E("site_id"))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 657, Col: 82}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 649, Col: 82}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var141))
 					if templ_7745c5c3_Err != nil {
@@ -3334,11 +3334,11 @@ func RouteForm(f Form) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = field("Metric", "metric", ternary(f.V("metric") != "", f.V("metric"), "100"), "text", f.E("metric"), "1–65535 (default 100)", false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = field("Metric", "metric", ternary(f.V("metric") != "", f.V("metric"), "100"), "text", f.E("metric"), "1–65535", false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = field("Description (opsional)", "description", f.V("description"), "text", f.E("description"), "Catatan tujuan route", false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = field("Description", "description", f.V("description"), "text", f.E("description"), "", false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3442,7 +3442,7 @@ func PKIContent(d PKIPageData) templ.Component {
 		var templ_7745c5c3_Var144 string
 		templ_7745c5c3_Var144, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.CA, "subject"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 688, Col: 44}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 680, Col: 44}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var144))
 		if templ_7745c5c3_Err != nil {
@@ -3455,7 +3455,7 @@ func PKIContent(d PKIPageData) templ.Component {
 		var templ_7745c5c3_Var145 string
 		templ_7745c5c3_Var145, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.CA, "not_after"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 689, Col: 50}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 681, Col: 50}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var145))
 		if templ_7745c5c3_Err != nil {
@@ -3468,7 +3468,7 @@ func PKIContent(d PKIPageData) templ.Component {
 		var templ_7745c5c3_Var146 string
 		templ_7745c5c3_Var146, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.CA, "days_remaining"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 689, Col: 86}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 681, Col: 86}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var146))
 		if templ_7745c5c3_Err != nil {
@@ -3481,7 +3481,7 @@ func PKIContent(d PKIPageData) templ.Component {
 		var templ_7745c5c3_Var147 string
 		templ_7745c5c3_Var147, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.CA, "sha256_fingerprint"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 690, Col: 75}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 682, Col: 75}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var147))
 		if templ_7745c5c3_Err != nil {
@@ -3502,7 +3502,7 @@ func PKIContent(d PKIPageData) templ.Component {
 		var templ_7745c5c3_Var148 string
 		templ_7745c5c3_Var148, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Server, "subject"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 704, Col: 48}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 696, Col: 48}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var148))
 		if templ_7745c5c3_Err != nil {
@@ -3515,7 +3515,7 @@ func PKIContent(d PKIPageData) templ.Component {
 		var templ_7745c5c3_Var149 string
 		templ_7745c5c3_Var149, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Server, "san_ips"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 705, Col: 47}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 697, Col: 47}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var149))
 		if templ_7745c5c3_Err != nil {
@@ -3528,7 +3528,7 @@ func PKIContent(d PKIPageData) templ.Component {
 		var templ_7745c5c3_Var150 string
 		templ_7745c5c3_Var150, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Server, "san_dns"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 705, Col: 87}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 697, Col: 87}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var150))
 		if templ_7745c5c3_Err != nil {
@@ -3541,7 +3541,7 @@ func PKIContent(d PKIPageData) templ.Component {
 		var templ_7745c5c3_Var151 string
 		templ_7745c5c3_Var151, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Server, "not_after"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 706, Col: 54}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 698, Col: 54}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var151))
 		if templ_7745c5c3_Err != nil {
@@ -3554,7 +3554,7 @@ func PKIContent(d PKIPageData) templ.Component {
 		var templ_7745c5c3_Var152 string
 		templ_7745c5c3_Var152, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Server, "days_remaining"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 706, Col: 94}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 698, Col: 94}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var152))
 		if templ_7745c5c3_Err != nil {
@@ -3567,7 +3567,7 @@ func PKIContent(d PKIPageData) templ.Component {
 		var templ_7745c5c3_Var153 string
 		templ_7745c5c3_Var153, templ_7745c5c3_Err = templ.JoinStringErrs(itoa(len(d.Certs)))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 714, Col: 118}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 706, Col: 118}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var153))
 		if templ_7745c5c3_Err != nil {
@@ -3619,7 +3619,7 @@ func PKIContent(d PKIPageData) templ.Component {
 				var templ_7745c5c3_Var154 string
 				templ_7745c5c3_Var154, templ_7745c5c3_Err = templ.JoinStringErrs(cert.Name)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 733, Col: 63}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 725, Col: 63}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var154))
 				if templ_7745c5c3_Err != nil {
@@ -3632,7 +3632,7 @@ func PKIContent(d PKIPageData) templ.Component {
 				var templ_7745c5c3_Var155 string
 				templ_7745c5c3_Var155, templ_7745c5c3_Err = templ.JoinStringErrs(cert.SAN)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 734, Col: 66}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 726, Col: 66}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var155))
 				if templ_7745c5c3_Err != nil {
@@ -3645,7 +3645,7 @@ func PKIContent(d PKIPageData) templ.Component {
 				var templ_7745c5c3_Var156 string
 				templ_7745c5c3_Var156, templ_7745c5c3_Err = templ.JoinStringErrs(cert.Serial)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 734, Col: 86}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 726, Col: 86}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var156))
 				if templ_7745c5c3_Err != nil {
@@ -3666,7 +3666,7 @@ func PKIContent(d PKIPageData) templ.Component {
 				var templ_7745c5c3_Var157 string
 				templ_7745c5c3_Var157, templ_7745c5c3_Err = templ.JoinStringErrs(cert.ValidityDisplay())
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 737, Col: 73}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 729, Col: 73}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var157))
 				if templ_7745c5c3_Err != nil {
@@ -3703,7 +3703,7 @@ func PKIContent(d PKIPageData) templ.Component {
 					var templ_7745c5c3_Var159 string
 					templ_7745c5c3_Var159, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/unduh/pki/certs/" + itoa(cert.ID) + "/cert.crt")).ResolveURL(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 741, Col: 97}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 733, Col: 97}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var159)
 					if templ_7745c5c3_Err != nil {
@@ -3716,7 +3716,7 @@ func PKIContent(d PKIPageData) templ.Component {
 					var templ_7745c5c3_Var160 string
 					templ_7745c5c3_Var160, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/unduh/pki/certs/" + itoa(cert.ID) + "/key.key")).ResolveURL(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 742, Col: 96}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 734, Col: 96}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var160)
 					if templ_7745c5c3_Err != nil {
@@ -3729,7 +3729,7 @@ func PKIContent(d PKIPageData) templ.Component {
 					var templ_7745c5c3_Var161 string
 					templ_7745c5c3_Var161, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/unduh/pki/certs/" + itoa(cert.ID) + "/bundle.p12")).ResolveURL(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 743, Col: 99}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 735, Col: 99}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var161)
 					if templ_7745c5c3_Err != nil {
@@ -3747,7 +3747,7 @@ func PKIContent(d PKIPageData) templ.Component {
 						var templ_7745c5c3_Var162 string
 						templ_7745c5c3_Var162, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/pki/certs/" + itoa(cert.ID) + "/revoke").Resolve(ctx)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 745, Col: 121}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 737, Col: 121}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var162)
 						if templ_7745c5c3_Err != nil {
@@ -3819,11 +3819,11 @@ func CertIssueForm(f Form) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = field("Certificate Name", "name", f.V("name"), "text", f.E("name"), "mis. alice-laptop atau site-jkt", true).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = field("Certificate Name", "name", f.V("name"), "text", f.E("name"), "alice-laptop / site-jkt", true).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = field("SAN / Identity (opsional)", "san", f.V("san"), "text", f.E("san"), "mis. alice@dcloud.id (kosong = <nama>@vpnaas)", false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = field("SAN / Identity", "san", f.V("san"), "text", f.E("san"), "Auto (<name>@vpnaas)", false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3887,7 +3887,7 @@ func CertIssueForm(f Form) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 345, ">Gateway Site S2S (clientAuth + serverAuth)</option></select></label><div class=\"space-y-2 rounded-lg border border-[#DEE2E6] p-3\"><div class=\"text-sm font-semibold text-[#212529]\">Validity Period</div><input type=\"hidden\" name=\"no_expiration\" value=\"0\"> <label class=\"flex items-center gap-2 text-sm font-semibold\"><input type=\"checkbox\" name=\"no_expiration\" value=\"on\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 345, ">Site S2S (clientAuth + serverAuth)</option></select></label><div class=\"space-y-2 rounded-lg border border-[#DEE2E6] p-3\"><div class=\"text-sm font-semibold text-[#212529]\">Validity</div><input type=\"hidden\" name=\"no_expiration\" value=\"0\"> <label class=\"flex items-center gap-2 text-sm font-semibold\"><input type=\"checkbox\" name=\"no_expiration\" value=\"on\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3897,11 +3897,11 @@ func CertIssueForm(f Form) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 347, " class=\"h-4 w-4 accent-[#2F6BC4]\"> <span>No Expiration (tanpa masa kedaluwarsa)</span></label>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 347, " class=\"h-4 w-4 accent-[#2F6BC4]\"> <span>No Expiration</span></label>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = field("Validity (days)", "validity_days", ternary(f.V("validity_days") != "", f.V("validity_days"), "365"), "text", f.E("validity_days"), "1–3650 hari (diabaikan jika No Expiration dicentang)", false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = field("Validity (days)", "validity_days", ternary(f.V("validity_days") != "", f.V("validity_days"), "365"), "text", f.E("validity_days"), "1–3650", false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -4036,7 +4036,7 @@ func TokensTable(t TokenTable) templ.Component {
 				var templ_7745c5c3_Var169 string
 				templ_7745c5c3_Var169, templ_7745c5c3_Err = templ.JoinStringErrs(tk.Name)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 817, Col: 68}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 809, Col: 68}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var169))
 				if templ_7745c5c3_Err != nil {
@@ -4049,7 +4049,7 @@ func TokensTable(t TokenTable) templ.Component {
 				var templ_7745c5c3_Var170 string
 				templ_7745c5c3_Var170, templ_7745c5c3_Err = templ.JoinStringErrs(tk.Prefix)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 818, Col: 59}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 810, Col: 59}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var170))
 				if templ_7745c5c3_Err != nil {
@@ -4070,7 +4070,7 @@ func TokensTable(t TokenTable) templ.Component {
 				var templ_7745c5c3_Var171 string
 				templ_7745c5c3_Var171, templ_7745c5c3_Err = templ.JoinStringErrs(ternary(tk.ExpiresAt != "", tk.ExpiresAt, "Tidak ada"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 820, Col: 104}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 812, Col: 104}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var171))
 				if templ_7745c5c3_Err != nil {
@@ -4096,7 +4096,7 @@ func TokensTable(t TokenTable) templ.Component {
 					var templ_7745c5c3_Var172 string
 					templ_7745c5c3_Var172, templ_7745c5c3_Err = templruntime.NewAttributeExpression(idURL("/tokens", tk.ID, "")).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 824, Col: 71}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 816, Col: 71}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var172)
 					if templ_7745c5c3_Err != nil {
@@ -4240,7 +4240,7 @@ func TokenForm(f Form) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = field("Masa Berlaku (hari, opsional)", "expires_days", f.V("expires_days"), "text", f.E("expires_days"), "Kosongkan = tidak kedaluwarsa (1–3650)", false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = field("Expires (days)", "expires_days", f.V("expires_days"), "text", f.E("expires_days"), "1–3650 (leave blank = never)", false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -4298,7 +4298,7 @@ func TokenCreatedModal(name, role, token string) templ.Component {
 			var templ_7745c5c3_Var179 string
 			templ_7745c5c3_Var179, templ_7745c5c3_Err = templ.JoinStringErrs(name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 861, Col: 48}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 853, Col: 48}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var179))
 			if templ_7745c5c3_Err != nil {
@@ -4319,7 +4319,7 @@ func TokenCreatedModal(name, role, token string) templ.Component {
 			var templ_7745c5c3_Var180 string
 			templ_7745c5c3_Var180, templ_7745c5c3_Err = templ.JoinStringErrs(token)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 862, Col: 97}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 854, Col: 97}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var180))
 			if templ_7745c5c3_Err != nil {
@@ -4332,7 +4332,7 @@ func TokenCreatedModal(name, role, token string) templ.Component {
 			var templ_7745c5c3_Var181 string
 			templ_7745c5c3_Var181, templ_7745c5c3_Err = templ.JoinStringErrs(token)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 863, Col: 107}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 855, Col: 107}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var181))
 			if templ_7745c5c3_Err != nil {
@@ -4402,7 +4402,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var183 string
 			templ_7745c5c3_Var183, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Gateway, "engine"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 886, Col: 48}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 878, Col: 48}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var183))
 			if templ_7745c5c3_Err != nil {
@@ -4415,7 +4415,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var184 string
 			templ_7745c5c3_Var184, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Gateway, "api_version"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 886, Col: 93}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 878, Col: 93}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var184))
 			if templ_7745c5c3_Err != nil {
@@ -4433,7 +4433,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 				var templ_7745c5c3_Var185 string
 				templ_7745c5c3_Var185, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Gateway, "fips_profile"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 888, Col: 55}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 880, Col: 55}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var185))
 				if templ_7745c5c3_Err != nil {
@@ -4451,7 +4451,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var186 string
 			templ_7745c5c3_Var186, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Gateway, "public_ip"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 890, Col: 54}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 882, Col: 54}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var186))
 			if templ_7745c5c3_Err != nil {
@@ -4464,7 +4464,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var187 string
 			templ_7745c5c3_Var187, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Gateway, "public_if"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 890, Col: 90}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 882, Col: 90}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var187))
 			if templ_7745c5c3_Err != nil {
@@ -4477,7 +4477,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var188 string
 			templ_7745c5c3_Var188, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Gateway, "region"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 890, Col: 134}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 882, Col: 134}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var188))
 			if templ_7745c5c3_Err != nil {
@@ -4490,7 +4490,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var189 string
 			templ_7745c5c3_Var189, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Gateway, "lan_cidr"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 891, Col: 51}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 883, Col: 51}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var189))
 			if templ_7745c5c3_Err != nil {
@@ -4503,7 +4503,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var190 string
 			templ_7745c5c3_Var190, templ_7745c5c3_Err = templ.JoinStringErrs(mapStr(d.Gateway, "pool_cidr"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 891, Col: 99}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 883, Col: 99}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var190))
 			if templ_7745c5c3_Err != nil {
@@ -4606,7 +4606,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var195 string
 			templ_7745c5c3_Var195, templ_7745c5c3_Err = templruntime.NewAttributeExpression(itoa(u.ID)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 903, Col: 34}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 895, Col: 34}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var195)
 			if templ_7745c5c3_Err != nil {
@@ -4619,7 +4619,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var196 string
 			templ_7745c5c3_Var196, templ_7745c5c3_Err = templ.JoinStringErrs(u.Username)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 903, Col: 55}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 895, Col: 55}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var196))
 			if templ_7745c5c3_Err != nil {
@@ -4682,7 +4682,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var199 string
 			templ_7745c5c3_Var199, templ_7745c5c3_Err = templruntime.NewAttributeExpression(itoa(s.ID)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 911, Col: 34}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 903, Col: 34}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var199)
 			if templ_7745c5c3_Err != nil {
@@ -4695,7 +4695,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var200 string
 			templ_7745c5c3_Var200, templ_7745c5c3_Err = templ.JoinStringErrs(s.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 911, Col: 51}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 903, Col: 51}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var200))
 			if templ_7745c5c3_Err != nil {
@@ -4718,7 +4718,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var201 string
 			templ_7745c5c3_Var201, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/status/logs?source=" + src).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 925, Col: 65}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 917, Col: 65}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var201)
 			if templ_7745c5c3_Err != nil {
@@ -4731,7 +4731,7 @@ func StatusV2Page(d StatusViewData) templ.Component {
 			var templ_7745c5c3_Var202 string
 			templ_7745c5c3_Var202, templ_7745c5c3_Err = templ.JoinStringErrs(src)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 925, Col: 211}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 917, Col: 211}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var202))
 			if templ_7745c5c3_Err != nil {
@@ -4802,7 +4802,7 @@ func DiagResult(res map[string]any, errMsg string) templ.Component {
 			var templ_7745c5c3_Var204 string
 			templ_7745c5c3_Var204, templ_7745c5c3_Err = templ.JoinStringErrs(cell(res))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 945, Col: 95}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 937, Col: 95}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var204))
 			if templ_7745c5c3_Err != nil {
@@ -4850,7 +4850,7 @@ func LogsBox(source string, lines []string, errMsg string) templ.Component {
 			var templ_7745c5c3_Var206 string
 			templ_7745c5c3_Var206, templ_7745c5c3_Err = templ.JoinStringErrs(ternary(source != "", source, "strongswan"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 953, Col: 132}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 945, Col: 132}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var206))
 			if templ_7745c5c3_Err != nil {
@@ -4869,7 +4869,7 @@ func LogsBox(source string, lines []string, errMsg string) templ.Component {
 				var templ_7745c5c3_Var207 string
 				templ_7745c5c3_Var207, templ_7745c5c3_Err = templ.JoinStringErrs(l + "\n")
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 957, Col: 15}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/v2.templ`, Line: 949, Col: 15}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var207))
 				if templ_7745c5c3_Err != nil {

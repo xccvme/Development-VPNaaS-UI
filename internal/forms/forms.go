@@ -198,7 +198,11 @@ func User(v url.Values, create bool) (map[string]any, Errors) {
 
 	hasGroupsField := false
 	var groupIDs []int
-	if _, ok := v["groups_present"]; ok || len(v["groups"]) > 0 {
+	if get(v, "group_mode") == "none" {
+		hasGroupsField = true
+		groupIDs = []int{}
+		body["groups"] = groupIDs
+	} else if _, ok := v["groups_present"]; ok || len(v["groups"]) > 0 {
 		hasGroupsField = true
 		var okIDs bool
 		groupIDs, okIDs = parseIntList(v["groups"])

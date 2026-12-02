@@ -176,7 +176,7 @@ templ emptyOrNoMatch(total int, hasErr bool, title, detail string) {
 
 // ---------- Akun C2S ----------
 templ UsersPage(t UserTable) {
-	@PageHeader("Client-to-Site (C2S)", "Kelola akses remote client IPsec/IKEv2 ke VPC/NAT server, site S2S tertentu, atau seluruh site yang ada.", PrimaryButton("Create Account", "/akun/baru"))
+	@PageHeader("Client-to-Site (C2S)", "Kelola remote access IPsec/IKEv2 ke VPC dan Site S2S.", PrimaryButton("Create Account", "/akun/baru"))
 	@VPNTabs("akun")
 	@UsersTable(t)
 }
@@ -299,7 +299,7 @@ templ UserSessions(u model.User, errMsg string) {
 
 templ inlinePKISelector(f Form, targetType string) {
 	<div class="space-y-3 rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] p-3">
-		<div class="text-xs font-semibold text-[#212529]">Sertifikat X.509 (PKI — tanpa perlu pindah tab)</div>
+		<div class="text-xs font-semibold text-[#212529]">X.509 Certificate (PKI)</div>
 		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
 			<label class="radio-card text-xs">
 				<input
@@ -311,7 +311,7 @@ templ inlinePKISelector(f Form, targetType string) {
 				/>
 				<span>
 					<strong class="block text-sm text-[#212529]">Create New Certificate Now</strong>
-					<span class="text-[#6C757D]">Otomatis terbitkan sertifikat baru di PKI gateway saat simpan.</span>
+					<span class="text-[#6C757D]">Auto-issue di PKI saat simpan.</span>
 				</span>
 			</label>
 			<label class="radio-card text-xs">
@@ -324,30 +324,30 @@ templ inlinePKISelector(f Form, targetType string) {
 				/>
 				<span>
 					<strong class="block text-sm text-[#212529]">Use Existing Certificate</strong>
-					<span class="text-[#6C757D]">Gunakan sertifikat aktif yang sudah diterbitkan di tab PKI.</span>
+					<span class="text-[#6C757D]">Pilih sertifikat aktif dari PKI.</span>
 				</span>
 			</label>
 		</div>
 		<div data-show-cert-mode="new" class="space-y-3 rounded-md border border-[#DEE2E6] bg-white p-3">
 			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-				@textInput("Certificate Name (opsional)", "cert_name", f.V("cert_name"), "otomatis (<nama>-cert)", f.E("cert_name"), "", false)
-				@textInput("SAN / Identity (opsional)", "cert_san", f.V("cert_san"), "otomatis (<nama>@vpnaas)", f.E("cert_san"), "", false)
+				@textInput("Certificate Name", "cert_name", f.V("cert_name"), "Auto (<name>-cert)", f.E("cert_name"), "", false)
+				@textInput("SAN / Identity", "cert_san", f.V("cert_san"), "Auto (<name>@vpnaas)", f.E("cert_san"), "", false)
 			</div>
 			<div class="space-y-2">
 				<input type="hidden" name="cert_no_expiration" value="0"/>
 				<label class="flex items-center gap-2 text-xs font-semibold text-[#212529]">
 					<input type="checkbox" name="cert_no_expiration" value="on" checked?={ f.V("cert_no_expiration") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
-					<span>No Expiration (tanpa masa kedaluwarsa)</span>
+					<span>No Expiration</span>
 				</label>
-				@field("Validity (days)", "cert_validity_days", ternary(f.V("cert_validity_days") != "", f.V("cert_validity_days"), "365"), "text", f.E("cert_validity_days"), "1–3650 hari (diabaikan jika No Expiration dicentang)", false)
+				@field("Validity (days)", "cert_validity_days", ternary(f.V("cert_validity_days") != "", f.V("cert_validity_days"), "365"), "text", f.E("cert_validity_days"), "1–3650", false)
 			</div>
 		</div>
 		<div data-show-cert-mode="existing" class="rounded-md border border-[#DEE2E6] bg-white p-3">
 			<label class="block text-xs font-semibold text-[#495057]">
-				Pilih Sertifikat Aktif ({ targetType })
+				Certificate ({ targetType })
 				if hasCertType(f.Certs, targetType) {
 					<select name="cert_id" class={ inputClass(f.E("cert_id")) }>
-						<option value="">— Pilih sertifikat —</option>
+						<option value="">— Select certificate —</option>
 						for _, cert := range f.Certs {
 							if cert.TargetType == targetType && !cert.Revoked {
 								<option value={ itoa(cert.ID) } selected?={ f.V("cert_id") == itoa(cert.ID) }>{ cert.Name } ({ cert.SAN })</option>
@@ -355,7 +355,7 @@ templ inlinePKISelector(f Form, targetType string) {
 						}
 					</select>
 				} else {
-					<span class="mt-1 block text-xs font-normal text-[#6C757D]">Belum ada sertifikat aktif bertipe { targetType }. Pilih "Create New Certificate Now" di atas untuk membuat otomatis.</span>
+					<span class="mt-1 block text-xs font-normal text-[#6C757D]">Belum ada sertifikat aktif ({ targetType }). Pilih "Create New Certificate Now" di atas.</span>
 				}
 				if f.E("cert_id") != "" {
 					<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("cert_id") }</span>
@@ -367,31 +367,30 @@ templ inlinePKISelector(f Form, targetType string) {
 
 templ userAccessFields(f Form) {
 	<fieldset class="space-y-3 rounded-lg border border-[#DEE2E6] p-3">
-		<legend class="px-1 text-sm font-semibold">Tujuan Akses Client (Access Target)</legend>
+		<legend class="px-1 text-sm font-semibold">Access Target</legend>
 		<div>
 			<input type="hidden" name="allow_vpc_present" value="1"/>
 			<input type="hidden" name="vpc_cidr" value={ f.VPCDisplay() }/>
 			<input type="hidden" name="allow_vpc" value="0"/>
 			<label class="flex items-center gap-2 text-sm font-semibold">
 				<input type="checkbox" name="allow_vpc" value="on" checked?={ f.V("allow_vpc") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
-				<span>VPC / NAT Server Gateway (<span class="font-mono text-xs text-[#2F6BC4]">{ f.VPCDisplay() }</span>)</span>
+				<span>VPC / LAN Gateway (<span class="font-mono text-xs text-[#2F6BC4]">{ f.VPCDisplay() }</span>)</span>
 			</label>
-			<span class="mt-1 block pl-6 text-xs font-normal text-[#6C757D]">Izinkan client mengakses jaringan VPC dan static route lokal yang tersambung ke server VPN ini.</span>
 		</div>
 		<div>
 			<input type="hidden" name="allow_all_sites_present" value="1"/>
 			<input type="hidden" name="allow_all_sites" value="0"/>
 			<label class="flex items-center gap-2 text-sm font-semibold">
 				<input type="checkbox" name="allow_all_sites" value="on" checked?={ f.V("allow_all_sites") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
-				<span>Semua Site S2S yang ada (otomatis ikut site baru)</span>
+				<span>All S2S Sites</span>
+				<span class="text-xs font-normal text-[#6C757D]">(auto-include site baru)</span>
 			</label>
-			<span class="mt-1 block pl-6 text-xs font-normal text-[#6C757D]">Centang bersama VPC di atas agar client bisa mengakses seluruh site S2S dan VPC sekaligus.</span>
 		</div>
 		<div class="border-t border-[#DEE2E6] pt-4">
-			<div class="text-sm font-semibold text-[#212529]">Atau Pilih Site S2S Tertentu</div>
+			<div class="text-xs font-semibold text-[#495057]">Specific S2S Sites</div>
 			<input type="hidden" name="allowed_sites_present" value="1"/>
 			if len(f.Sites) == 0 {
-				<p class="mt-1 rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]">Belum ada Site S2S terdaftar. Client ini dapat langsung terhubung ke VPC / NAT server gateway.</p>
+				<p class="mt-1 text-xs text-[#6C757D]">Belum ada Site S2S terdaftar. Client terhubung ke VPC gateway.</p>
 			} else {
 				<div class="mt-2 space-y-2">
 					for _, st := range f.Sites {
@@ -403,32 +402,56 @@ templ userAccessFields(f Form) {
 						</label>
 					}
 				</div>
-				<p class="mt-1 text-xs text-[#6C757D]">Client akan mendapat akses ke subnet &amp; NAT di belakang site yang dipilih.</p>
 			}
 		</div>
 		<label class="block text-sm font-semibold">
-			Allowed CIDRs Tambahan (opsional)
+			Additional CIDRs
 			<textarea name="allowed_cidrs" rows="2" placeholder="10.10.7.0/24" class={ inputClass(f.E("allowed_cidrs")) + " font-mono" }>{ f.V("allowed_cidrs") }</textarea>
-			<span class="mt-1 block text-xs font-normal text-[#6C757D]">Opsional — subnet kustom tambahan (satu CIDR per baris/koma).</span>
 			if f.E("allowed_cidrs") != "" {
 				<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("allowed_cidrs") }</span>
 			}
 		</label>
 	</fieldset>
-	if len(f.Groups) > 0 {
-		<fieldset class="space-y-2 rounded-lg border border-[#DEE2E6] p-3">
-			<legend class="px-1 text-sm font-semibold">C2S Groups (opsional)</legend>
-			<input type="hidden" name="groups_present" value="1"/>
-			<div class="flex flex-wrap gap-3">
-				for _, g := range f.Groups {
-					<label class="flex items-center gap-2 text-sm">
-						<input type="checkbox" name="groups" value={ itoa(g.ID) } data-label={ g.Name } checked?={ f.Checked("groups", g.ID) } class="h-4 w-4 accent-[#2F6BC4]"/>
-						<span>{ g.Name }</span>
-					</label>
-				}
-			</div>
-		</fieldset>
-	}
+	<fieldset class="space-y-3 rounded-lg border border-[#DEE2E6] p-3">
+		<legend class="px-1 text-sm font-semibold">C2S Group</legend>
+		<input type="hidden" name="groups_present" value="1"/>
+		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+			<label class="radio-card text-xs">
+				<input type="radio" name="group_mode" value="none" checked?={ f.GroupMode() == "none" } class="mt-1 h-4 w-4 accent-[#2F6BC4]"/>
+				<span>
+					<strong class="block text-sm text-[#212529]">No Group</strong>
+					<span class="text-[#6C757D]">Direct access (tanpa group).</span>
+				</span>
+			</label>
+			<label class="radio-card text-xs">
+				<input type="radio" name="group_mode" value="select" checked?={ f.GroupMode() == "select" } class="mt-1 h-4 w-4 accent-[#2F6BC4]"/>
+				<span>
+					<strong class="block text-sm text-[#212529]">Assign C2S Group</strong>
+					<span class="text-[#6C757D]">Pilih dari menu C2S Groups.</span>
+				</span>
+			</label>
+		</div>
+		<div data-show-group-mode="select" hidden?={ f.GroupMode() != "select" } class="rounded-md border border-[#DEE2E6] bg-[#F8F9FA] p-3">
+			if len(f.Groups) == 0 {
+				<p class="text-xs text-[#6C757D]">Belum ada group. Buat atau edit group di menu <strong>C2S Groups</strong>.</p>
+			} else {
+				<div class="space-y-2">
+					for _, g := range f.Groups {
+						<label class="flex flex-wrap items-center gap-2 text-sm">
+							<input type="checkbox" name="groups" value={ itoa(g.ID) } data-label={ g.Name } checked?={ f.Checked("groups", g.ID) } class="h-4 w-4 accent-[#2F6BC4]"/>
+							<span class="font-semibold">{ g.Name }</span>
+							if len(g.AllowedCIDRs) > 0 {
+								<span class="font-mono text-xs text-[#6C757D]">({ model.Join(g.AllowedCIDRs) })</span>
+							}
+						</label>
+					}
+				</div>
+			}
+			if f.E("groups") != "" {
+				<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("groups") }</span>
+			}
+		</div>
+	</fieldset>
 }
 
 templ UserForm(f Form) {
@@ -436,20 +459,20 @@ templ UserForm(f Form) {
 		@ModalWide("Create Account C2S") {
 			<form hx-post="/akun" hx-target="#modal" data-wizard="user" data-initial-step={ f.InitialStep() } class="space-y-4">
 				<div class="wizard-steps" aria-label="Create Account Steps">
-					<button type="button" class="wizard-step is-active" data-wizard-pill="1"><span class="wizard-step-num">1</span><span>Account &amp; Auth (PKI)</span></button>
-					<button type="button" class="wizard-step" data-wizard-pill="2"><span class="wizard-step-num">2</span><span>Access Target</span></button>
+					<button type="button" class="wizard-step is-active" data-wizard-pill="1"><span class="wizard-step-num">1</span><span>Account &amp; Auth</span></button>
+					<button type="button" class="wizard-step" data-wizard-pill="2"><span class="wizard-step-num">2</span><span>Access &amp; Group</span></button>
 					<button type="button" class="wizard-step" data-wizard-pill="3"><span class="wizard-step-num">3</span><span>Traffic &amp; Review</span></button>
-					<span class="wizard-step"><span class="wizard-step-num">4</span><span>Download Profile</span></span>
+					<span class="wizard-step"><span class="wizard-step-num">4</span><span>Download</span></span>
 				</div>
 				@ErrorBox(f.Err)
 				<div data-wizard-step="1" class="wizard-panel space-y-4">
-					@field("Username", "username", f.V("username"), "text", f.E("username"), "Unik: huruf, angka, _ @ . : -", true)
+					@field("Username", "username", f.V("username"), "text", f.E("username"), "alice", true)
 					<fieldset class="space-y-3 rounded-lg border border-[#DEE2E6] p-3">
-						<legend class="px-1 text-sm font-semibold">Authentication Method</legend>
+						<legend class="px-1 text-sm font-semibold">Authentication</legend>
 						<select name="auth_method" data-auth-select class={ inputClass(f.E("auth_method")) }>
-							<option value="eap-mschapv2" selected?={ f.V("auth_method") == "" || f.V("auth_method") == "eap-mschapv2" }>EAP-MSCHAPv2 (Username &amp; Password)</option>
-							<option value="pubkey" selected?={ f.V("auth_method") == "pubkey" }>X.509 Certificate (Mutual Certificate)</option>
-							<option value="eap-tls" selected?={ f.V("auth_method") == "eap-tls" }>EAP-TLS (Client Certificate)</option>
+							<option value="eap-mschapv2" selected?={ f.V("auth_method") == "" || f.V("auth_method") == "eap-mschapv2" }>EAP-MSCHAPv2 (Password)</option>
+							<option value="pubkey" selected?={ f.V("auth_method") == "pubkey" }>X.509 Certificate</option>
+							<option value="eap-tls" selected?={ f.V("auth_method") == "eap-tls" }>EAP-TLS</option>
 						</select>
 						if f.E("auth_method") != "" {
 							<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("auth_method") }</span>
@@ -457,7 +480,7 @@ templ UserForm(f Form) {
 						<div data-show-auth="eap-mschapv2">
 							<label class="block text-sm font-semibold text-[#212529]">
 								Password
-								<input type="password" name="password" data-pw-create="1" autocomplete="new-password" placeholder="Password baru (8-128 karakter), tidak pernah ditampilkan lagi" class={ inputClass(f.E("password")) }/>
+								<input type="password" name="password" data-pw-create="1" autocomplete="new-password" placeholder="8–128 chars" class={ inputClass(f.E("password")) }/>
 								if f.E("password") != "" {
 									<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("password") }</span>
 								}
@@ -476,9 +499,10 @@ templ UserForm(f Form) {
 					@maxSessions(f)
 					@enabledBox(f.Enabled)
 					<div class="rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] p-4 text-xs space-y-1">
-						<div class="mb-2 text-sm font-semibold text-[#212529]">Ringkasan Akun C2S</div>
+						<div class="mb-2 text-sm font-semibold text-[#212529]">Summary</div>
 						<div><strong>Username:</strong> <span class="font-mono" data-summary-field="username">—</span></div>
-						<div><strong>Authentication:</strong> <span data-summary-field="auth">—</span></div>
+						<div><strong>Auth:</strong> <span data-summary-field="auth">—</span></div>
+						<div><strong>C2S Group:</strong> <span data-summary-field="group">—</span></div>
 						<div><strong>Access Target:</strong> <span data-summary-field="targets">—</span></div>
 						<div><strong>Traffic &amp; Limit:</strong> <span data-summary-field="mode">—</span></div>
 					</div>
@@ -488,7 +512,7 @@ templ UserForm(f Form) {
 					<div class="flex items-center gap-2">
 						<button type="button" data-wizard-prev hidden class="rounded-full border border-[#CED4DA] px-5 py-2 text-sm font-semibold hover:bg-[#F8F9FA]">← Back</button>
 						<button type="button" data-wizard-next class="rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]">Next →</button>
-						<button type="submit" data-wizard-submit hidden class="rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]">Create Account &amp; Continue →</button>
+						<button type="submit" data-wizard-submit hidden class="rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]">Create Account →</button>
 					</div>
 				</div>
 			</form>
@@ -499,17 +523,17 @@ templ UserForm(f Form) {
 				@ErrorBox(f.Err)
 				@field("Username", "username", f.V("username"), "text", f.E("username"), "", true)
 				<fieldset class="space-y-3 rounded-lg border border-[#DEE2E6] p-3">
-					<legend class="px-1 text-sm font-semibold">Authentication Method</legend>
+					<legend class="px-1 text-sm font-semibold">Authentication</legend>
 					<select name="auth_method" data-auth-select class={ inputClass(f.E("auth_method")) }>
-						<option value="eap-mschapv2" selected?={ f.V("auth_method") == "" || f.V("auth_method") == "eap-mschapv2" }>EAP-MSCHAPv2 (Username &amp; Password)</option>
-						<option value="pubkey" selected?={ f.V("auth_method") == "pubkey" }>X.509 Certificate (Mutual Certificate)</option>
-						<option value="eap-tls" selected?={ f.V("auth_method") == "eap-tls" }>EAP-TLS (Client Certificate)</option>
+						<option value="eap-mschapv2" selected?={ f.V("auth_method") == "" || f.V("auth_method") == "eap-mschapv2" }>EAP-MSCHAPv2 (Password)</option>
+						<option value="pubkey" selected?={ f.V("auth_method") == "pubkey" }>X.509 Certificate</option>
+						<option value="eap-tls" selected?={ f.V("auth_method") == "eap-tls" }>EAP-TLS</option>
 					</select>
 					if f.E("auth_method") != "" {
 						<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("auth_method") }</span>
 					}
 					<div data-show-auth="eap-mschapv2">
-						@field("Password", "password", "", "password", f.E("password"), "Kosongkan untuk mempertahankan password lama", false)
+						@field("Password", "password", "", "password", f.E("password"), "Kosongkan untuk mempertahankan password", false)
 					</div>
 					<div data-show-auth="pubkey,eap-tls" hidden>
 						@inlinePKISelector(f, "user")
@@ -533,7 +557,7 @@ templ maxSessions(f Form) {
 				<option value={ n } selected?={ maxSessionsValue(f) == n }>{ n }</option>
 			}
 		</select>
-		<span class="mt-1 block text-xs font-normal text-[#6C757D]">Jumlah perangkat yang boleh terhubung bersamaan dengan akun ini (1–3, default 3).</span>
+		<span class="mt-1 block text-xs font-normal text-[#6C757D]">Maks. perangkat bersamaan (1–3).</span>
 		if f.E("max_sessions") != "" {
 			<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("max_sessions") }</span>
 		}
@@ -547,7 +571,7 @@ templ trafficMode(f Form) {
 			<option value="split" selected?={ f.V("traffic_mode") != "full" }>Split tunnel (default)</option>
 			<option value="full" selected?={ f.V("traffic_mode") == "full" }>Full tunnel</option>
 		</select>
-		<p class="text-xs text-[#6C757D]">Split: hanya jaringan diizinkan lewat VPN (default). Full: semua internet lewat server; akses LAN tetap dibatasi tujuan akses di atas. Unduh ulang profil / Setup Windows lalu sambungkan ulang setelah mengubah mode.</p>
+		<p class="text-xs text-[#6C757D]">Split: hanya subnet izin lewat VPN. Full: semua internet lewat server.</p>
 		if f.E("traffic_mode") != "" {
 			<p class="text-xs text-[#B3261E]">{ f.E("traffic_mode") }</p>
 		}
@@ -583,13 +607,13 @@ templ UserConfigureModal(d UserConfigureData) {
 	@ModalWide(ternary(d.AfterCreate, "Account Ready — Download Profile: "+d.User.Username, "Detail Account: "+d.User.Username)) {
 		if d.AfterCreate {
 			<div class="wizard-steps" aria-label="Create Account Steps">
-				<span class="wizard-step is-done"><span class="wizard-step-num">✓</span><span>Account &amp; Auth (PKI)</span></span>
-				<span class="wizard-step is-done"><span class="wizard-step-num">✓</span><span>Access Target</span></span>
+				<span class="wizard-step is-done"><span class="wizard-step-num">✓</span><span>Account &amp; Auth</span></span>
+				<span class="wizard-step is-done"><span class="wizard-step-num">✓</span><span>Access &amp; Group</span></span>
 				<span class="wizard-step is-done"><span class="wizard-step-num">✓</span><span>Traffic &amp; Review</span></span>
-				<span class="wizard-step is-active"><span class="wizard-step-num">4</span><span>Download Profile</span></span>
+				<span class="wizard-step is-active"><span class="wizard-step-num">4</span><span>Download</span></span>
 			</div>
 			<div class="mb-4 rounded-lg border border-[#BADBCC] bg-[#E6F4EA] px-4 py-3 text-sm text-[#1E7B34]">
-				<strong>Akun C2S berhasil dibuat!</strong> Unduh konfigurasi dan sertifikat di bawah ini untuk langsung menghubungkan perangkat client.
+				<strong>Account created.</strong> Download profile dan sertifikat di bawah untuk koneksi client.
 			</div>
 		}
 		@ErrorBox(d.Err)
@@ -780,9 +804,9 @@ templ PolicyForm(f Form) {
 					}
 				</label>
 				<label class="block text-sm font-semibold">
-					Source Entity (bila bukan CIDR)
+					Source Entity
 					<select name="source_ref" class={ inputClass(f.E("source_ref")) }>
-						<option value="">— Pilih jika tipe Site/User/Group —</option>
+						<option value="">— Select Site / User / Group —</option>
 						for _, st := range f.Sites {
 							<option value={ itoa(st.ID) } selected?={ f.V("source_type") == "site" && f.V("source_ref") == itoa(st.ID) }>[Site] { st.Name }</option>
 						}
@@ -798,7 +822,7 @@ templ PolicyForm(f Form) {
 					}
 				</label>
 			</div>
-			@field("Source CIDR", "source_cidr", f.V("source_cidr"), "text", f.E("source_cidr"), "Jaringan asal traffic, mis. 10.1.0.0/24 (LAN site lawan)", false)
+			@field("Source CIDR", "source_cidr", f.V("source_cidr"), "text", f.E("source_cidr"), "Jaringan asal traffic (10.1.0.0/24)", false)
 			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 				<label class="block text-sm font-semibold">
 					Destination Type
@@ -812,9 +836,9 @@ templ PolicyForm(f Form) {
 					}
 				</label>
 				<label class="block text-sm font-semibold">
-					Destination Site (bila tipe Site)
+					Destination Site
 					<select name="destination_ref" class={ inputClass(f.E("destination_ref")) }>
-						<option value="">— Pilih site tujuan —</option>
+						<option value="">— Select target site —</option>
 						for _, st := range f.Sites {
 							<option value={ itoa(st.ID) } selected?={ f.V("destination_type") == "site" && f.V("destination_ref") == itoa(st.ID) }>[Site] { st.Name }</option>
 						}
@@ -824,7 +848,7 @@ templ PolicyForm(f Form) {
 					}
 				</label>
 			</div>
-			@field("Destination CIDR", "destination_cidr", f.V("destination_cidr"), "text", f.E("destination_cidr"), "Jaringan tujuan traffic, mis. 10.10.7.0/24 (LAN server ini). Hanya arah source → destination yang diizinkan.", false)
+			@field("Destination CIDR", "destination_cidr", f.V("destination_cidr"), "text", f.E("destination_cidr"), "Jaringan tujuan traffic (10.10.7.0/24)", false)
 			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 				<label class="block text-sm font-semibold">
 					Protocol
@@ -837,7 +861,7 @@ templ PolicyForm(f Form) {
 						<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("protocol") }</span>
 					}
 				</label>
-				@field("Ports (opsional, TCP/UDP)", "ports", f.V("ports"), "text", f.E("ports"), "mis. 443 atau 80,443,8000-8080", false)
+				@field("Ports (TCP/UDP)", "ports", f.V("ports"), "text", f.E("ports"), "80,443,8000-8080", false)
 			</div>
 			@enabledBox(f.Enabled)
 			@formFooter(ternary(f.Edit(), "Save", "Create"))

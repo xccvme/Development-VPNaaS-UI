@@ -33,13 +33,18 @@ func TestV2MultiSiteIncrementalPeeringAndVendorDownloads(t *testing.T) {
 		t.Fatalf("first site form missing onboarding note: %s", firstForm)
 	}
 
-	// Create Site-A first
+	// Create Site-A first -> transitions directly to Step 4 AWS-style Download Configuration
 	res, body = e.do("POST", "/sites", url.Values{
 		"name": {"site-a"}, "subnets": {"192.168.10.0/24"},
 		"allow_vpc": {"0", "on"}, "nat": {"0", "on"}, "encap": {"0", "on"}, "enabled": {"on"},
 	}, e.safe())
-	if res.StatusCode != 200 || !strings.Contains(res.Header.Get("HX-Trigger"), "vpnaas:close") {
-		t.Fatalf("create site-a: %d %s", res.StatusCode, body)
+	if res.StatusCode != 200 || !strings.Contains(res.Header.Get("HX-Trigger"), "vpnaas:changed") || strings.Contains(res.Header.Get("HX-Trigger"), "vpnaas:close") {
+		t.Fatalf("create site-a: %d trig=%q body=%s", res.StatusCode, res.Header.Get("HX-Trigger"), body)
+	}
+	for _, want := range []string{"Site Ready", "site-a", "data-aws-download", "strongSwan", "6.1.0", "Profile JSON", "/unduh/sites/21/swanctl", "/unduh/sites/21/json"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("create site-a step 4 missing %q", want)
+		}
 	}
 	siteAID := int(e.api.sites[0]["id"].(float64))
 	e.api.sites[0]["ike_id"] = "site-a@vpnaas"
@@ -83,9 +88,9 @@ func TestV2MultiSiteIncrementalPeeringAndVendorDownloads(t *testing.T) {
 		}
 	}
 
-	// Detail Site modal & clean downloads (Manual Configuration .conf, strongSwan .conf, Root CA .crt, plus Edit & Peering)
+	// Detail Site modal & AWS-style Download Configuration modal (strongSwan default + legacy + Profile JSON + Root CA)
 	_, cfgModal := e.do("GET", "/sites/21/configure", nil, hx)
-	for _, want := range []string{"Detail Site: site-a", "Edit &amp; Peering", `hx-get="/sites/21/ubah"`, "192.0.2.10", "2026-11-26T12:00:00Z", "/unduh/sites/21/generic", "Manual Configuration (.conf)", "/unduh/sites/21/swanctl", "strongSwan (.conf)", "/unduh/pki/ca.crt"} {
+	for _, want := range []string{"Detail Site: site-a", "Edit &amp; Peering", `hx-get="/sites/21/ubah"`, "192.0.2.10", "2026-11-26T12:00:00Z", "/unduh/sites/21/swanctl", "strongSwan (.conf)", "/unduh/sites/21/json", "Profile JSON (.json)", `hx-get="/sites/21/download"`, "Download Configuration", "/unduh/pki/ca.crt"} {
 		if !strings.Contains(cfgModal, want) {
 			t.Errorf("detail site modal missing %q", want)
 		}
@@ -95,11 +100,21 @@ func TestV2MultiSiteIncrementalPeeringAndVendorDownloads(t *testing.T) {
 			t.Errorf("detail site modal should not show %q", removed)
 		}
 	}
-	for _, vendor := range []string{"generic", "swanctl"} {
+	_, dlModal := e.do("GET", "/sites/21/download", nil, hx)
+	for _, want := range []string{"Download Configuration", "site-a", "data-aws-download", "strongSwan", "6.1.0", "Profile JSON", "IKEv2", "/unduh/sites/21/swanctl", "/unduh/sites/21/json", "/unduh/pki/ca.crt"} {
+		if !strings.Contains(dlModal, want) {
+			t.Errorf("download config modal missing %q", want)
+		}
+	}
+	for _, vendor := range []string{"swanctl", "ipsec_conf", "generic"} {
 		res, body := e.do("GET", "/unduh/sites/21/"+vendor, nil, nil)
 		if res.StatusCode != 200 || !strings.Contains(body, "vendor="+vendor) || res.Header.Get("Cache-Control") != "no-store" {
 			t.Errorf("download vendor %s: %d %q", vendor, res.StatusCode, body)
 		}
+	}
+	res, jsonBody := e.do("GET", "/unduh/sites/21/json", nil, nil)
+	if res.StatusCode != 200 || !strings.Contains(res.Header.Get("Content-Type"), "application/json") || !strings.Contains(jsonBody, "vpnaas-s2s-profile/v1") || res.Header.Get("Cache-Control") != "no-store" {
+		t.Errorf("download vendor json: %d ct=%q body=%q", res.StatusCode, res.Header.Get("Content-Type"), jsonBody)
 	}
 
 	// Connect / Disconnect actions
@@ -348,5 +363,115 @@ func TestAuditRegressionCertFormErrorsAndValidation(t *testing.T) {
 	}, e.safe())
 	if res.StatusCode != 200 || !strings.Contains(pBody, "Pilih entitas source") || !strings.Contains(pBody, "Pilih site tujuan") {
 		t.Fatalf("policy ref validation errors not rendered: %d %s", res.StatusCode, pBody)
+	}
+}
+
+func TestWizardGuidedInlinePKIForS2SAndC2S(t *testing.T) {
+	e := setup(t)
+	e.login()
+
+	// 1. S2S Create Wizard renders 4 steps + inline PKI mode selector
+	_, sForm := e.do("GET", "/sites/baru", nil, hx)
+	for _, want := range []string{"data-wizard", "Identity &amp; Auth", "Network &amp; Peering", "Crypto &amp; Review", "Download Config", `name="cert_mode"`, "Create New Certificate Now", "Use Existing Certificate"} {
+		if !strings.Contains(sForm, want) {
+			t.Errorf("S2S wizard form missing %q", want)
+		}
+	}
+
+	// 2. Submit S2S with inline PKI (cert_mode=new) -> sends create_cert & lands on Step 4 with cert downloads!
+	res, sBody := e.do("POST", "/sites", url.Values{
+		"name": {"site-pki"}, "subnets": {"192.168.88.0/24"},
+		"auth_method": {"pubkey"}, "cert_mode": {"new"},
+		"cert_name": {"site-pki-cert"}, "cert_no_expiration": {"0", "on"},
+		"allow_vpc": {"0", "on"}, "nat": {"0", "on"}, "encap": {"0", "on"}, "enabled": {"on"},
+	}, e.safe())
+	if res.StatusCode != 200 {
+		t.Fatalf("S2S inline PKI create: %d %s", res.StatusCode, sBody)
+	}
+	lastSite := e.api.bodies[len(e.api.bodies)-1]
+	cc, ok := lastSite["create_cert"].(map[string]any)
+	if !ok || cc["name"] != "site-pki-cert" || cc["no_expiration"] != true {
+		t.Fatalf("expected create_cert in S2S payload, got %#v", lastSite)
+	}
+	for _, want := range []string{"Site Ready", "site-pki", "/unduh/pki/certs/", "/cert.crt", "/key.key", "/bundle.p12", "/unduh/sites/", "/swanctl", "/json"} {
+		if !strings.Contains(sBody, want) {
+			t.Errorf("S2S Step 4 inline PKI missing %q", want)
+		}
+	}
+
+	// 3. C2S Create Wizard renders 4 steps + inline PKI mode selector
+	_, uForm := e.do("GET", "/akun/baru", nil, hx)
+	for _, want := range []string{"data-wizard", "Account &amp; Auth", "Access Target", "Traffic &amp; Review", "Download Profile", `name="cert_mode"`, "Create New Certificate Now"} {
+		if !strings.Contains(uForm, want) {
+			t.Errorf("C2S wizard form missing %q", want)
+		}
+	}
+
+	// 4. Submit C2S with inline PKI (auth_method=pubkey, cert_mode=new) -> sends create_cert & lands on Step 4!
+	res, uBody := e.do("POST", "/akun", url.Values{
+		"username": {"alice-pki"}, "auth_method": {"pubkey"}, "cert_mode": {"new"},
+		"cert_name": {"alice-pki-cert"}, "cert_validity_days": {"365"},
+		"allow_vpc_present": {"1"}, "allow_vpc": {"0", "on"},
+		"allow_all_sites_present": {"1"}, "allow_all_sites": {"0"},
+		"allowed_sites_present": {"1"}, "enabled": {"on"},
+	}, e.safe())
+	if res.StatusCode != 200 {
+		t.Fatalf("C2S inline PKI create: %d %s", res.StatusCode, uBody)
+	}
+	lastUser := e.api.bodies[len(e.api.bodies)-1]
+	ucc, ok := lastUser["create_cert"].(map[string]any)
+	if !ok || ucc["name"] != "alice-pki-cert" || ucc["validity_days"] != 365.0 {
+		t.Fatalf("expected create_cert in C2S payload, got %#v", lastUser)
+	}
+	for _, want := range []string{"Account Ready", "alice-pki", "/manual.conf", "/profil.json", "/cert.crt", "/key.key", "/bundle.p12"} {
+		if !strings.Contains(uBody, want) {
+			t.Errorf("C2S Step 4 inline PKI missing %q", want)
+		}
+	}
+
+	// 5. Validation error on Step 2 (S2S subnets) restores data-initial-step="2"; Step 3 (C2S max_sessions) restores "3"
+	_, badS2S := e.do("POST", "/sites", url.Values{"name": {"site-bad"}, "subnets": {"not-a-cidr"}}, e.safe())
+	if !strings.Contains(badS2S, `data-initial-step="2"`) {
+		t.Errorf("S2S step 2 error did not restore step 2")
+	}
+	_, badC2S := e.do("POST", "/akun", url.Values{"username": {"u-bad"}, "password": {"Secret-123"}, "max_sessions": {"9"}}, e.safe())
+	if !strings.Contains(badC2S, `data-initial-step="3"`) {
+		t.Errorf("C2S step 3 error did not restore step 3")
+	}
+}
+
+func TestEnterpriseTelcoSiteFormAndDetail(t *testing.T) {
+	e := setup(t)
+	e.login()
+
+	res, body := e.do("POST", "/sites", url.Values{
+		"name": {"telco-tbs"}, "address": {"198.51.100.59"}, "ike_id": {"198.51.100.59"},
+		"auth_method": {"psk"}, "psk": {"*#9AB2&Xy@zQ$k"},
+		"subnets": {"10.88.1.10/32"}, "local_ts": {"10.10.7.15/32"},
+		"allow_vpc": {"0"}, "nat": {"0"}, "encap": {"0"},
+		"start_action": {"start"}, "dpd_delay": {"30"},
+		"ike_lifetime": {"86400"}, "esp_lifetime": {"86400"},
+		"enabled": {"on"},
+	}, e.safe())
+	if res.StatusCode != 200 || !strings.Contains(body, "Site Ready") {
+		t.Fatalf("create telco site: %d %s", res.StatusCode, body)
+	}
+	last := e.api.bodies[len(e.api.bodies)-1]
+	if last["psk"] != "*#9AB2&Xy@zQ$k" || last["local_ts"] != "10.10.7.15/32" || last["start_action"] != "start" || last["ike_lifetime"] != 86400.0 || last["esp_lifetime"] != 86400.0 {
+		t.Fatalf("telco site payload mismatch: %#v", last)
+	}
+	// Edit form prefills enterprise fields
+	_, edit := e.do("GET", "/sites/21/ubah", nil, hx)
+	for _, want := range []string{"10.10.7.15/32", `value="start" selected`, `value="86400"`, `name="ike_lifetime"`, `name="esp_lifetime"`, `name="local_ts"`} {
+		if !strings.Contains(edit, want) {
+			t.Errorf("edit form missing %q", want)
+		}
+	}
+	// Detail modal shows lifetimes, start_action, and auto encap
+	_, det := e.do("GET", "/sites/21/configure", nil, hx)
+	for _, want := range []string{"Lifetime 86400s", "Always-On (start)", "auto"} {
+		if !strings.Contains(det, want) {
+			t.Errorf("detail modal missing %q", want)
+		}
 	}
 }

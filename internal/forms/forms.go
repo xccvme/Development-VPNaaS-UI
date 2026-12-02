@@ -19,7 +19,7 @@ const DefaultMaxSessions = 3
 var (
 	safeRe       = regexp.MustCompile(`^[A-Za-z0-9_@.:-]{1,128}$`)
 	credentialRe = regexp.MustCompile(`^[A-Za-z0-9_@.!+,:/=-]{8,128}$`)
-	hubPSKRe     = regexp.MustCompile(`^[A-Za-z0-9_@.!+,:/=-]{16,128}$`)
+	hubPSKRe     = regexp.MustCompile(`^[A-Za-z0-9_@.!+,:/=*#&$%^~-]{12,128}$`)
 	ifnameRe     = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,15}$`)
 	Protocols    = []string{"all", "tcp", "udp", "icmp"}
 )
@@ -79,6 +79,44 @@ func enabled(v url.Values) bool {
 	return false
 }
 
+func parseInlineCert(v url.Values, fallbackBase string, errs Errors) map[string]any {
+	certName := get(v, "cert_name")
+	if certName == "" && fallbackBase != "" {
+		certName = fallbackBase + "-cert"
+	}
+	if !safeRe.MatchString(certName) {
+		errs["cert_name"] = "Nama sertifikat 1-128 karakter: huruf, angka, _ @ . : -"
+	}
+	certSAN := get(v, "cert_san")
+	if certSAN == "" && fallbackBase != "" {
+		certSAN = fallbackBase + "@vpnaas"
+	}
+	if certSAN != "" && !safeRe.MatchString(certSAN) {
+		errs["cert_san"] = "SAN / Identity hanya huruf, angka, _ @ . : -"
+	}
+	noExp := Checkbox(v, "cert_no_expiration", false)
+	spec := map[string]any{
+		"name":          certName,
+		"no_expiration": noExp,
+	}
+	if certSAN != "" {
+		spec["san"] = certSAN
+	}
+	if !noExp {
+		rawDays := get(v, "cert_validity_days")
+		if rawDays == "" {
+			rawDays = "365"
+		}
+		days, err := strconv.Atoi(rawDays)
+		if err != nil || days < 1 || days > 3650 {
+			errs["cert_validity_days"] = "Masa berlaku sertifikat harus 1–3650 hari (atau centang No Expiration)"
+		} else {
+			spec["validity_days"] = days
+		}
+	}
+	return spec
+}
+
 // User builds a users POST/PUT body. Password is write-only: blank on edit is
 // omitted so the backend keeps the existing secret.
 func User(v url.Values, create bool) (map[string]any, Errors) {
@@ -99,11 +137,15 @@ func User(v url.Values, create bool) (map[string]any, Errors) {
 	}
 	isCertAuth := authMethod == "pubkey" || authMethod == "eap-tls"
 	if isCertAuth {
-		cid, err := strconv.Atoi(get(v, "cert_id"))
-		if err != nil || cid < 1 {
-			errs["cert_id"] = "Sertifikat X.509 wajib dipilih untuk autentikasi sertifikat"
+		if get(v, "cert_mode") == "new" {
+			body["create_cert"] = parseInlineCert(v, name, errs)
 		} else {
-			body["cert_id"] = cid
+			cid, err := strconv.Atoi(get(v, "cert_id"))
+			if err != nil || cid < 1 {
+				errs["cert_id"] = "Sertifikat X.509 wajib dipilih untuk autentikasi sertifikat"
+			} else {
+				body["cert_id"] = cid
+			}
 		}
 	}
 
@@ -423,16 +465,20 @@ func MultiSite(v url.Values, create bool) (map[string]any, Errors) {
 	if authMethod == "psk" {
 		if psk := v.Get("psk"); psk != "" {
 			if !hubPSKRe.MatchString(psk) {
-				errs["psk"] = "PSK minimal 16 karakter aman (A-Z a-z 0-9 _ @ . ! + , : / = -)"
+				errs["psk"] = "PSK harus 12–128 karakter aman (tanpa spasi, kutip, backslash, atau kurung kurawal)"
 			}
 			body["psk"] = psk
 		}
 	} else {
-		cid, err := strconv.Atoi(get(v, "cert_id"))
-		if err != nil || cid < 1 {
-			errs["cert_id"] = "Sertifikat site wajib dipilih untuk auth X.509"
+		if get(v, "cert_mode") == "new" {
+			body["create_cert"] = parseInlineCert(v, name, errs)
 		} else {
-			body["cert_id"] = cid
+			cid, err := strconv.Atoi(get(v, "cert_id"))
+			if err != nil || cid < 1 {
+				errs["cert_id"] = "Sertifikat site wajib dipilih untuk auth X.509"
+			} else {
+				body["cert_id"] = cid
+			}
 		}
 	}
 
@@ -455,11 +501,40 @@ func MultiSite(v url.Values, create bool) (map[string]any, Errors) {
 	}
 	body["subnets"] = strings.Join(subnets, ",")
 
+	if v.Has("local_ts") {
+		localTS := SplitList(v.Get("local_ts"))
+		if len(localTS) > 16 {
+			errs["local_ts"] = "Maksimal 16 subnet lokal"
+		} else {
+			for _, c := range localTS {
+				if !ipv4CIDR(c) {
+					errs["local_ts"] = "CIDR IPv4 tidak valid: " + c
+					break
+				}
+				if p, err := netip.ParsePrefix(c); err == nil && p.Bits() == 0 {
+					errs["local_ts"] = "Default route (/0) tidak didukung: " + c
+					break
+				}
+			}
+		}
+		body["local_ts"] = strings.Join(localTS, ",")
+	}
+
 	peers, okPeers := parseIntList(v["peer_sites"])
 	if !okPeers {
 		errs["peer_sites"] = "Peer site tidak valid"
 	} else {
 		body["peer_sites"] = peers
+	}
+
+	if sa := get(v, "start_action"); sa != "" {
+		if sa != "none" && sa != "trap" && sa != "start" {
+			errs["start_action"] = "Start action harus none, trap, atau start"
+		} else if addr == AnyAddress && sa != "none" {
+			errs["start_action"] = "Start action start/trap memerlukan Peer IP/hostname statis (bukan %any)"
+		} else {
+			body["start_action"] = sa
+		}
 	}
 
 	if dpdStr := get(v, "dpd_delay"); dpdStr != "" {
@@ -468,6 +543,22 @@ func MultiSite(v url.Values, create bool) (map[string]any, Errors) {
 			errs["dpd_delay"] = "DPD delay harus 10–300 detik"
 		} else {
 			body["dpd_delay"] = dpd
+		}
+	}
+	if ikeLTStr := get(v, "ike_lifetime"); ikeLTStr != "" {
+		lt, err := strconv.Atoi(ikeLTStr)
+		if err != nil || lt < 1800 || lt > 86400 {
+			errs["ike_lifetime"] = "IKE lifetime harus 1800–86400 detik (FIPS maks. 24 jam)"
+		} else {
+			body["ike_lifetime"] = lt
+		}
+	}
+	if espLTStr := get(v, "esp_lifetime"); espLTStr != "" {
+		lt, err := strconv.Atoi(espLTStr)
+		if err != nil || lt < 900 || lt > 86400 {
+			errs["esp_lifetime"] = "ESP lifetime harus 900–86400 detik (FIPS maks. 24 jam)"
+		} else {
+			body["esp_lifetime"] = lt
 		}
 	}
 	if ikeP := get(v, "ike_proposals"); ikeP != "" {

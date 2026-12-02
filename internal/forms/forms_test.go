@@ -359,3 +359,71 @@ func TestPolicyV2AndGroupRouteForms(t *testing.T) {
 		t.Fatal("default route 0.0.0.0/0 should be rejected")
 	}
 }
+
+func TestInlinePKICreateCertForms(t *testing.T) {
+	// S2S inline PKI with auto-default cert name + no_expiration
+	sBody, sErrs := MultiSite(vals(
+		"name", "site-jkt", "subnets", "192.168.10.0/24",
+		"auth_method", "pubkey", "cert_mode", "new",
+		"cert_no_expiration", "0", "cert_no_expiration", "on", "enabled", "on",
+	), true)
+	if len(sErrs) != 0 {
+		t.Fatalf("S2S inline cert unexpected errs: %v", sErrs)
+	}
+	cc, ok := sBody["create_cert"].(map[string]any)
+	if !ok || cc["name"] != "site-jkt-cert" || cc["no_expiration"] != true {
+		t.Fatalf("S2S inline create_cert mismatch: %#v", sBody)
+	}
+	if _, hasCertID := sBody["cert_id"]; hasCertID {
+		t.Fatalf("S2S inline cert must not also send cert_id: %#v", sBody)
+	}
+
+	// C2S inline PKI with explicit cert_name + validity_days
+	uBody, uErrs := User(vals(
+		"username", "alice", "auth_method", "eap-tls", "cert_mode", "new",
+		"cert_name", "alice-laptop", "cert_san", "alice@corp.id", "cert_validity_days", "730",
+		"enabled", "on",
+	), true)
+	if len(uErrs) != 0 {
+		t.Fatalf("C2S inline cert unexpected errs: %v", uErrs)
+	}
+	ucc, ok := uBody["create_cert"].(map[string]any)
+	if !ok || ucc["name"] != "alice-laptop" || ucc["san"] != "alice@corp.id" || ucc["validity_days"] != 730 {
+		t.Fatalf("C2S inline create_cert mismatch: %#v", uBody)
+	}
+
+	// Invalid inline validity_days rejected
+	if _, badErrs := User(vals("username", "bob", "auth_method", "pubkey", "cert_mode", "new", "cert_validity_days", "99999"), true); badErrs["cert_validity_days"] == "" {
+		t.Fatalf("expected cert_validity_days error, got %v", badErrs)
+	}
+}
+
+func TestMultiSiteEnterpriseTelcoFields(t *testing.T) {
+	v := vals(
+		"name", "telco-tbs", "address", "198.51.100.59", "ike_id", "198.51.100.59",
+		"auth_method", "psk", "psk", "*#9AB2&Xy@zQ$k",
+		"subnets", "10.88.1.10/32", "local_ts", "10.10.7.15/32",
+		"allow_vpc", "0", "nat", "0", "encap", "0",
+		"start_action", "start", "dpd_delay", "30",
+		"ike_lifetime", "86400", "esp_lifetime", "86400",
+		"ike_proposals", "aes256-sha256-modp2048", "esp_proposals", "aes256-sha256",
+		"enabled", "on",
+	)
+	body, errs := MultiSite(v, true)
+	if len(errs) != 0 {
+		t.Fatalf("enterprise telco site unexpected errs: %v", errs)
+	}
+	if body["psk"] != "*#9AB2&Xy@zQ$k" || body["local_ts"] != "10.10.7.15/32" || body["start_action"] != "start" || body["ike_lifetime"] != 86400 || body["esp_lifetime"] != 86400 || body["encap"] != false {
+		t.Fatalf("enterprise telco site body mismatch: %#v", body)
+	}
+	// Reject %any + start_action=start, lifetime > 86400 (FIPS limit), and injection chars in PSK
+	if _, e := MultiSite(vals("name", "bad1", "subnets", "10.88.2.0/24", "start_action", "start"), true); e["start_action"] == "" {
+		t.Errorf("expected start_action error on %%any")
+	}
+	if _, e := MultiSite(vals("name", "bad2", "subnets", "10.88.2.0/24", "ike_lifetime", "90000", "esp_lifetime", "300"), true); e["ike_lifetime"] == "" || e["esp_lifetime"] == "" {
+		t.Errorf("expected lifetime FIPS errors, got %v", e)
+	}
+	if _, e := MultiSite(vals("name", "bad3", "subnets", "10.88.2.0/24", "psk", `bad"quote12345`), true); e["psk"] == "" {
+		t.Errorf("expected PSK injection error")
+	}
+}

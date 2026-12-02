@@ -135,3 +135,253 @@
     if (e.target.matches && e.target.matches("textarea[data-cidr-list]")) check(e.target);
   });
 })();
+
+// Guided Next/Back wizard, inline PKI toggles, and AWS-style Download Configuration picker.
+// Strictly CSP-safe: DOM-only updates via textContent and attributes.
+(function () {
+  'use strict';
+
+  function syncAuthPanels(root) {
+    if (!(root instanceof Element)) return;
+    const authEl = root.querySelector('[data-auth-select]');
+    if (!authEl) return;
+    const auth = authEl.value || '';
+    root.querySelectorAll('[data-show-auth]').forEach((panel) => {
+      const allowed = (panel.getAttribute('data-show-auth') || '').split(',');
+      const visible = allowed.includes(auth);
+      panel.hidden = !visible;
+    });
+    const pw = root.querySelector('input[name="password"][data-pw-create="1"]');
+    if (pw) pw.required = (auth === 'eap-mschapv2');
+
+    const certModeChecked = root.querySelector('input[name="cert_mode"]:checked');
+    const certMode = certModeChecked ? certModeChecked.value : 'existing';
+    root.querySelectorAll('[data-show-cert-mode]').forEach((panel) => {
+      panel.hidden = (panel.getAttribute('data-show-cert-mode') !== certMode);
+    });
+
+    const noExp = root.querySelector('input[type="checkbox"][name="cert_no_expiration"]');
+    const days = root.querySelector('input[name="cert_validity_days"]');
+    if (noExp && days) days.disabled = noExp.checked;
+  }
+
+  function updateSummary(form) {
+    const kind = form.getAttribute('data-wizard');
+    const set = (k, val) => {
+      const el = form.querySelector('[data-summary-field="' + k + '"]');
+      if (el) el.textContent = val || '—';
+    };
+    if (kind === 'site') {
+      const name = (form.querySelector('[name="name"]') || {}).value || '';
+      const addr = (form.querySelector('[name="address"]') || {}).value || '%any (NAT)';
+      const auth = (form.querySelector('[name="auth_method"]') || {}).value || 'psk';
+      let authText = 'Pre-Shared Key (PSK)';
+      if (auth === 'pubkey') {
+        const cm = (form.querySelector('input[name="cert_mode"]:checked') || {}).value || 'existing';
+        if (cm === 'new') {
+          const cn = (form.querySelector('[name="cert_name"]') || {}).value || (name ? name + '-cert' : 'auto');
+          const ne = (form.querySelector('input[type="checkbox"][name="cert_no_expiration"]') || {}).checked;
+          const vd = (form.querySelector('[name="cert_validity_days"]') || {}).value || '365';
+          authText = 'X.509 (Buat Baru: ' + cn + ', ' + (ne ? 'No Expiration' : vd + ' hari') + ')';
+        } else {
+          const sel = form.querySelector('select[name="cert_id"]');
+          const lbl = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : 'Belum dipilih';
+          authText = 'X.509 (Existing: ' + lbl + ')';
+        }
+      }
+      const subs = ((form.querySelector('[name="subnets"]') || {}).value || '').split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean).join(', ');
+      const localTs = ((form.querySelector('[name="local_ts"]') || {}).value || '').split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean).join(', ');
+      const vpc = (form.querySelector('input[type="checkbox"][name="allow_vpc"]') || {}).checked;
+      const peers = Array.from(form.querySelectorAll('input[name="peer_sites"]:checked')).map((cb) => cb.getAttribute('data-label') || cb.value);
+      const access = (localTs ? ['Local Proxy ID: ' + localTs] : (vpc ? ['VPC / LAN'] : [])).concat(peers.map((p) => '⇄ ' + p));
+      const sa = (form.querySelector('[name="start_action"]') || {}).value || 'none';
+      const ikeLt = (form.querySelector('[name="ike_lifetime"]') || {}).value || '86400';
+      const espLt = (form.querySelector('[name="esp_lifetime"]') || {}).value || '86400';
+      const dpd = (form.querySelector('[name="dpd_delay"]') || {}).value || '30';
+      set('name', name + ' (' + (addr.trim() || '%any') + ')');
+      set('auth', authText);
+      set('subnets', subs);
+      set('peering', access.length ? access.join(', ') : 'Isolated (default-deny)');
+      set('crypto', 'start_action=' + sa + ' · Phase1=' + ikeLt + 's · Phase2=' + espLt + 's · DPD=' + dpd + 's');
+    } else if (kind === 'user') {
+      const uname = (form.querySelector('[name="username"]') || {}).value || '';
+      const auth = (form.querySelector('[name="auth_method"]') || {}).value || 'eap-mschapv2';
+      let authText = 'EAP-MSCHAPv2 (Username & Password)';
+      if (auth !== 'eap-mschapv2') {
+        const cm = (form.querySelector('input[name="cert_mode"]:checked') || {}).value || 'existing';
+        const prefix = auth === 'eap-tls' ? 'EAP-TLS' : 'X.509';
+        if (cm === 'new') {
+          const cn = (form.querySelector('[name="cert_name"]') || {}).value || (uname ? uname + '-cert' : 'auto');
+          const ne = (form.querySelector('input[type="checkbox"][name="cert_no_expiration"]') || {}).checked;
+          const vd = (form.querySelector('[name="cert_validity_days"]') || {}).value || '365';
+          authText = prefix + ' (Buat Baru: ' + cn + ', ' + (ne ? 'No Expiration' : vd + ' hari') + ')';
+        } else {
+          const sel = form.querySelector('select[name="cert_id"]');
+          const lbl = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : 'Belum dipilih';
+          authText = prefix + ' (Existing: ' + lbl + ')';
+        }
+      }
+      const targets = [];
+      if ((form.querySelector('input[type="checkbox"][name="allow_vpc"]') || {}).checked) targets.push('VPC / LAN Server');
+      if ((form.querySelector('input[type="checkbox"][name="allow_all_sites"]') || {}).checked) targets.push('All Sites S2S');
+      form.querySelectorAll('input[name="allowed_sites"]:checked').forEach((cb) => targets.push('Site: ' + (cb.getAttribute('data-label') || cb.value)));
+      form.querySelectorAll('input[name="groups"]:checked').forEach((cb) => targets.push('Group: ' + (cb.getAttribute('data-label') || cb.value)));
+      const cidrs = ((form.querySelector('[name="allowed_cidrs"]') || {}).value || '').split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean);
+      if (cidrs.length) targets.push('CIDR: ' + cidrs.join(', '));
+      const mode = (form.querySelector('[name="traffic_mode"]') || {}).value === 'full' ? 'Full tunnel' : 'Split tunnel (default)';
+      const maxS = (form.querySelector('[name="max_sessions"]') || {}).value || '3';
+      set('username', uname);
+      set('auth', authText);
+      set('targets', targets.length ? targets.join(' · ') : 'Belum dipilih');
+      set('mode', mode + ' · Maks. ' + maxS + ' perangkat');
+    }
+  }
+
+  function showWizardStep(form, step) {
+    const panels = Array.from(form.querySelectorAll('[data-wizard-step]'));
+    if (!panels.length) return;
+    const total = panels.length;
+    const n = Math.max(1, Math.min(total, step));
+    form.dataset.currentStep = String(n);
+    panels.forEach((p) => {
+      p.hidden = (parseInt(p.getAttribute('data-wizard-step'), 10) !== n);
+    });
+    form.querySelectorAll('[data-wizard-pill]').forEach((pill) => {
+      const idx = parseInt(pill.getAttribute('data-wizard-pill'), 10);
+      pill.classList.toggle('is-active', idx === n);
+      pill.classList.toggle('is-done', idx < n);
+    });
+    const prevBtn = form.querySelector('[data-wizard-prev]');
+    const nextBtn = form.querySelector('[data-wizard-next]');
+    const submitBtn = form.querySelector('[data-wizard-submit]');
+    if (prevBtn) prevBtn.hidden = (n === 1);
+    if (nextBtn) nextBtn.hidden = (n === total);
+    if (submitBtn) submitBtn.hidden = (n !== total);
+    syncAuthPanels(form);
+    if (n === total) updateSummary(form);
+  }
+
+  function validateStep(form, step) {
+    const panel = form.querySelector('[data-wizard-step="' + step + '"]');
+    if (!panel) return true;
+    const fields = panel.querySelectorAll('input, select, textarea');
+    for (const el of fields) {
+      if (el.disabled || el.type === 'hidden') continue;
+      if (el.closest('[hidden]')) continue;
+      if (!el.reportValidity()) return false;
+    }
+    if (step === 1) {
+      const auth = (form.querySelector('[data-auth-select]') || {}).value || '';
+      const needsCert = (auth === 'pubkey' || auth === 'eap-tls');
+      if (needsCert) {
+        const cm = (form.querySelector('input[name="cert_mode"]:checked') || {}).value || 'existing';
+        if (cm === 'existing') {
+          const sel = form.querySelector('select[name="cert_id"]');
+          if (sel && !sel.value) {
+            sel.setCustomValidity('Pilih sertifikat yang ada, atau pilih "Create New Certificate Now".');
+            sel.reportValidity();
+            sel.setCustomValidity('');
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  const AWS_CATALOG = {
+    strongswan: {
+      platforms: [{ value: 'linux', label: 'Linux (Debian / Ubuntu / RHEL)' }],
+      software: [
+        { value: 'swanctl', label: 'strongSwan 5.8+ / 6.x (swanctl — compatible up to 6.1.0)', hint: 'Default & direkomendasikan. Simpan ke /etc/swanctl/conf.d/ lalu jalankan: sudo swanctl --load-all' },
+        { value: 'ipsec_conf', label: 'strongSwan 5.5.1–5.7.x (legacy ipsec.conf)', hint: 'Format kompatibilitas lama (/etc/ipsec.conf & /etc/ipsec.secrets) untuk OS Linux versi lama.' }
+      ]
+    },
+    generic_json: {
+      platforms: [{ value: 'other', label: 'Other Platforms (MikroTik, FortiGate, Cisco, OPNsense, dll.)' }],
+      software: [
+        { value: 'json', label: 'Profile JSON (.json) — Universal Manual Config', hint: 'Berisi seluruh parameter IKEv2 FIPS, subnet, kredensial/CA dalam format JSON terstruktur untuk konfigurasi manual atau otomasi.' },
+        { value: 'generic', label: 'Manual Configuration Sheet (.conf)', hint: 'Lembar teks panduan parameter IKEv2 Phase 1/2, Traffic Selectors, dan NAT bypass.' }
+      ]
+    }
+  };
+
+  function syncAwsDownload(box, vendorChanged) {
+    const siteId = box.getAttribute('data-site-id');
+    const vendorSel = box.querySelector('[data-dl-vendor]');
+    const platSel = box.querySelector('[data-dl-platform]');
+    const softSel = box.querySelector('[data-dl-software]');
+    const link = box.querySelector('[data-dl-link]');
+    const hint = box.querySelector('[data-dl-hint]');
+    if (!siteId || !vendorSel || !platSel || !softSel || !link) return;
+    const cat = AWS_CATALOG[vendorSel.value] || AWS_CATALOG.strongswan;
+    if (vendorChanged || platSel.options.length === 0) {
+      platSel.replaceChildren(...cat.platforms.map((p) => new Option(p.label, p.value)));
+    }
+    if (vendorChanged || softSel.options.length === 0) {
+      softSel.replaceChildren(...cat.software.map((s) => new Option(s.label, s.value)));
+    }
+    const chosen = cat.software.find((s) => s.value === softSel.value) || cat.software[0];
+    link.href = '/unduh/sites/' + siteId + '/' + chosen.value;
+    if (hint) hint.textContent = chosen.hint;
+  }
+
+  function initInteractive(scope) {
+    if (!(scope instanceof Element || scope instanceof Document)) return;
+    scope.querySelectorAll('form[data-wizard]').forEach((form) => {
+      const initial = parseInt(form.getAttribute('data-initial-step') || '1', 10) || 1;
+      showWizardStep(form, initial);
+    });
+    scope.querySelectorAll('form:not([data-wizard])').forEach((form) => {
+      if (form.querySelector('[data-auth-select]')) syncAuthPanels(form);
+    });
+    scope.querySelectorAll('[data-aws-download]').forEach((box) => syncAwsDownload(box, true));
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!(e.target instanceof Element)) return;
+    const next = e.target.closest('[data-wizard-next]');
+    if (next) {
+      const form = next.closest('form[data-wizard]');
+      if (!form) return;
+      const cur = parseInt(form.dataset.currentStep || '1', 10);
+      if (validateStep(form, cur)) showWizardStep(form, cur + 1);
+      return;
+    }
+    const prev = e.target.closest('[data-wizard-prev]');
+    if (prev) {
+      const form = prev.closest('form[data-wizard]');
+      if (!form) return;
+      const cur = parseInt(form.dataset.currentStep || '1', 10);
+      showWizardStep(form, cur - 1);
+      return;
+    }
+    const pill = e.target.closest('[data-wizard-pill].is-done');
+    if (pill) {
+      const form = pill.closest('form[data-wizard]');
+      if (!form) return;
+      showWizardStep(form, parseInt(pill.getAttribute('data-wizard-pill'), 10));
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    if (!(e.target instanceof Element)) return;
+    if (e.target.matches('[data-auth-select], input[name="cert_mode"], input[name="cert_no_expiration"]')) {
+      const form = e.target.closest('form');
+      if (form) {
+        syncAuthPanels(form);
+        if (form.hasAttribute('data-wizard') && parseInt(form.dataset.currentStep || '1', 10) === 3) updateSummary(form);
+      }
+    }
+    if (e.target.matches('[data-dl-vendor]')) {
+      const box = e.target.closest('[data-aws-download]');
+      if (box) syncAwsDownload(box, true);
+    } else if (e.target.matches('[data-dl-software]')) {
+      const box = e.target.closest('[data-aws-download]');
+      if (box) syncAwsDownload(box, false);
+    }
+  });
+
+  document.addEventListener('DOMContentLoaded', () => initInteractive(document));
+  document.addEventListener('htmx:afterSwap', (e) => initInteractive(e.detail.target || document));
+})();

@@ -357,6 +357,7 @@ type MultiSite struct {
 	PSKSet           bool     `json:"psk_set"`
 	CertID           *int     `json:"cert_id"`
 	Subnets          CSV      `json:"subnets"`
+	LocalTS          CSV      `json:"local_ts"`
 	SubnetsList      []string `json:"subnets_list"`
 	EffectiveSubnets []string `json:"effective_subnets"`
 	HubLocalTS       CSV      `json:"hub_local_ts"`
@@ -364,7 +365,10 @@ type MultiSite struct {
 	Encap            *bool    `json:"encap"`
 	AllowVPC         *bool    `json:"allow_vpc"`
 	PeerSites        []int    `json:"peer_sites"`
+	StartAction      string   `json:"start_action"`
 	DPDDelay         int      `json:"dpd_delay"`
+	IKELifetime      int      `json:"ike_lifetime"`
+	ESPLifetime      int      `json:"esp_lifetime"`
 	IKEProposals     string   `json:"ike_proposals"`
 	ESPProposals     string   `json:"esp_proposals"`
 	Description      string   `json:"description"`
@@ -440,6 +444,28 @@ func (s MultiSite) AuthLabel() string {
 		return "X.509"
 	}
 	return "PSK"
+}
+func (s MultiSite) IKELifetimeSec() int {
+	if s.IKELifetime > 0 {
+		return s.IKELifetime
+	}
+	return 86400
+}
+func (s MultiSite) ESPLifetimeSec() int {
+	if s.ESPLifetime > 0 {
+		return s.ESPLifetime
+	}
+	return 86400
+}
+func (s MultiSite) StartActionLabel() string {
+	switch s.StartAction {
+	case "start":
+		return "Always-On (start)"
+	case "trap":
+		return "On-Demand (trap)"
+	default:
+		return "Responder Only (none)"
+	}
 }
 
 // Group represents a v2.0 C2S user group (/api/groups).

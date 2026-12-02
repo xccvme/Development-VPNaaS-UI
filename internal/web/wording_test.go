@@ -61,7 +61,8 @@ func TestConnectDisconnectWording(t *testing.T) {
 	_, body := e.do("GET", "/sites", nil, nil)
 	for _, want := range []string{
 		`hx-get="/sites/10/configure"`, ">Detail Site</button>",
-		">Manual Configuration (.conf)</a>", ">strongSwan (.conf)</a>", ">Root CA (.crt)</a>",
+		`hx-get="/sites/10/download"`, ">Download Configuration</button>",
+		">strongSwan (.conf)</a>", ">Profile JSON (.json)</a>", ">Root CA (.crt)</a>",
 		`hx-get="/sites/10/disconnect"`, ">Disconnect</button>",
 		">Online<", "2026-11-26T10:00:00Z",
 	} {

@@ -57,7 +57,7 @@ func TestRowActionMenusIdenticalOnAkunAndSites(t *testing.T) {
 			t.Fatalf("%s toggle markup differs from /sites:\n%s\n%s", p, toggles[p], toggles["/sites"])
 		}
 	}
-	for _, want := range []string{`role="menuitem" hx-get="/sites/10/configure"`, ">Detail Site</button>", "/unduh/sites/10/generic", "Manual Configuration (.conf)", "/unduh/sites/10/swanctl", "strongSwan (.conf)", "/unduh/pki/ca.crt", `hx-get="/sites/10/disconnect"`, `hx-get="/sites/10/hapus"`, ">Delete</button>"} {
+	for _, want := range []string{`role="menuitem" hx-get="/sites/10/configure"`, ">Detail Site</button>", `role="menuitem" hx-get="/sites/10/download"`, ">Download Configuration</button>", "/unduh/sites/10/swanctl", "strongSwan (.conf)", "/unduh/sites/10/json", "Profile JSON (.json)", "/unduh/pki/ca.crt", `hx-get="/sites/10/disconnect"`, `hx-get="/sites/10/hapus"`, ">Delete</button>"} {
 		if !strings.Contains(bodies["/sites"], want) {
 			t.Errorf("sites action missing %s", want)
 		}
@@ -183,15 +183,15 @@ func TestCreateUserFormCIDRAndMaxSessions(t *testing.T) {
 	if last["max_sessions"] != 2.0 {
 		t.Errorf("max_sessions must be integer 2: %#v", last["max_sessions"])
 	}
-	// invalid values never reach backend
-	n := len(e.api.calls)
+	// invalid values never reach backend mutation endpoint
+	nBodies := len(e.api.bodies)
 	for _, bad := range []string{"0", "4", "x"} {
 		_, body := e.do("POST", "/akun", url.Values{"username": {"m2"}, "password": {"Secret-123"}, "max_sessions": {bad}}, e.safe())
 		if !strings.Contains(body, "Maks. koneksi bersamaan harus 1, 2, atau 3") {
 			t.Errorf("%s accepted", bad)
 		}
 	}
-	if len(e.api.calls) != n {
+	if len(e.api.bodies) != nBodies {
 		t.Error("invalid max_sessions reached upstream")
 	}
 }

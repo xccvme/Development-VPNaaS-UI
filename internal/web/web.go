@@ -691,6 +691,26 @@ func saved(w http.ResponseWriter, msg string) {
 	w.WriteHeader(http.StatusOK)
 }
 
+// savedKeepModal refreshes background tables and shows a toast while keeping #modal open (Step 4 Download).
+func savedKeepModal(w http.ResponseWriter, msg string) {
+	m, _ := json.Marshal(msg)
+	w.Header().Set("HX-Trigger", `{"vpnaas:changed":true,"vpnaas:toast":`+string(m)+`}`)
+}
+
+func userErrorStep(errs forms.Errors) int {
+	for _, k := range []string{"username", "password", "auth_method", "cert_id", "cert_name", "cert_san", "cert_validity_days"} {
+		if errs[k] != "" {
+			return 1
+		}
+	}
+	for _, k := range []string{"allowed_cidrs", "allowed_sites", "groups"} {
+		if errs[k] != "" {
+			return 2
+		}
+	}
+	return 3
+}
+
 func (s *Server) saveUser(w http.ResponseWriter, r *http.Request, _ auth.Session) {
 	id := 0
 	if r.PathValue("id") != "" {
@@ -710,6 +730,9 @@ func (s *Server) saveUser(w http.ResponseWriter, r *http.Request, _ auth.Session
 	if _, hasAll := r.PostForm["allow_all_sites_present"]; hasAll {
 		f.Values["allow_all_sites"] = ternary(forms.Checkbox(r.PostForm, "allow_all_sites", false), "on", "")
 	}
+	if _, hasNoExp := r.PostForm["cert_no_expiration"]; hasNoExp {
+		f.Values["cert_no_expiration"] = ternary(forms.Checkbox(r.PostForm, "cert_no_expiration", false), "on", "")
+	}
 	f.SelectedIDs = map[string]map[int]bool{
 		"allowed_sites": formIntSet(r.PostForm["allowed_sites"]),
 		"groups":        formIntSet(r.PostForm["groups"]),
@@ -717,6 +740,8 @@ func (s *Server) saveUser(w http.ResponseWriter, r *http.Request, _ auth.Session
 	body, errs := forms.User(r.PostForm, id == 0)
 	if len(errs) > 0 {
 		f.Errs = errs
+		f.ErrorStep = userErrorStep(errs)
+		s.populateUserFormChoices(r, &f)
 		render(w, r, views.UserForm(f))
 		return
 	}
@@ -726,10 +751,18 @@ func (s *Server) saveUser(w http.ResponseWriter, r *http.Request, _ auth.Session
 	if id > 0 {
 		method, path = "PUT", "users/"+strconv.Itoa(id)
 	}
-	if _, err := s.up.JSON(ctx, method, path, body, nil); err != nil {
+	var created model.User
+	if _, err := s.up.JSON(ctx, method, path, body, &created); err != nil {
 		f.Err = err.Error()
+		f.ErrorStep = 1
 		s.populateUserFormChoices(r, &f)
 		render(w, r, views.UserForm(f))
+		return
+	}
+	if id == 0 && created.ID > 0 {
+		savedKeepModal(w, "Akun C2S berhasil dibuat")
+		data := s.buildUserConfigureData(r, created, true)
+		render(w, r, views.UserConfigureModal(data))
 		return
 	}
 	saved(w, "Akun berhasil disimpan")

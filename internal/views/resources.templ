@@ -297,91 +297,210 @@ templ UserSessions(u model.User, errMsg string) {
 	}
 }
 
-templ UserForm(f Form) {
-	@Modal(ternary(f.Edit(), "Edit Account", "Create Account")) {
-		<form
-			if f.Edit() {
-				hx-put={ idURL("/akun", f.ID, "") }
-			} else {
-				hx-post="/akun"
-			}
-			hx-target="#modal"
-			class="space-y-4"
-		>
-			@ErrorBox(f.Err)
-			@field("Username", "username", f.V("username"), "text", f.E("username"), "", true)
-			if !f.Edit() {
-				@field("Password", "password", "", "password", f.E("password"), ternary(hasCertType(f.Certs, "user"), "Wajib untuk EAP-MSCHAPv2 (kosongkan jika pakai X.509/EAP-TLS)", "Password baru (8-128 karakter), tidak pernah ditampilkan lagi"), !hasCertType(f.Certs, "user"))
-			} else {
-				@field("Password", "password", "", "password", f.E("password"), "Kosongkan untuk mempertahankan password lama", false)
-			}
-			<fieldset class="space-y-3 rounded-lg border border-[#DEE2E6] p-3">
-				<legend class="px-1 text-sm font-semibold">Tujuan Akses Client (Konek ke Mana)</legend>
-				<div>
-					<input type="hidden" name="allow_vpc_present" value="1"/>
-					<input type="hidden" name="vpc_cidr" value={ f.VPCDisplay() }/>
-					<input type="hidden" name="allow_vpc" value="0"/>
-					<label class="flex items-center gap-2 text-sm font-semibold">
-						<input type="checkbox" name="allow_vpc" value="on" checked?={ f.V("allow_vpc") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
-						<span>VPC / NAT Server Gateway (<span class="font-mono text-xs text-[#2F6BC4]">{ f.VPCDisplay() }</span>)</span>
-					</label>
-					<span class="mt-1 block pl-6 text-xs font-normal text-[#6C757D]">Izinkan client mengakses jaringan VPC dan static route lokal yang tersambung ke server VPN ini.</span>
-				</div>
-				<div>
-					<input type="hidden" name="allow_all_sites_present" value="1"/>
-					<input type="hidden" name="allow_all_sites" value="0"/>
-					<label class="flex items-center gap-2 text-sm font-semibold">
-						<input type="checkbox" name="allow_all_sites" value="on" checked?={ f.V("allow_all_sites") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
-						<span>Semua Site S2S yang ada (otomatis ikut site baru)</span>
-					</label>
-					<span class="mt-1 block pl-6 text-xs font-normal text-[#6C757D]">Centang bersama VPC di atas agar client bisa mengakses seluruh site S2S dan VPC sekaligus.</span>
-				</div>
-				<div class="border-t border-[#DEE2E6] pt-4">
-					<div class="text-sm font-semibold text-[#212529]">Atau Pilih Site S2S Tertentu</div>
-					<input type="hidden" name="allowed_sites_present" value="1"/>
-					if len(f.Sites) == 0 {
-						<p class="mt-1 rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]">Belum ada Site S2S terdaftar. Client ini dapat langsung terhubung ke VPC / NAT server gateway.</p>
-					} else {
-						<div class="mt-2 space-y-2">
-							for _, st := range f.Sites {
-								<label class="flex flex-wrap items-center gap-2 text-sm">
-									<input type="checkbox" name="allowed_sites" value={ itoa(st.ID) } checked?={ f.Checked("allowed_sites", st.ID) } class="h-4 w-4 accent-[#2F6BC4]"/>
-									<span class="font-semibold">{ st.Name }</span>
-									<span class="font-mono text-xs text-[#6C757D]">({ model.Join(st.EffectiveSubnetList()) })</span>
-									@Badge(st.OnlineLabel())
-								</label>
-							}
-						</div>
-						<p class="mt-1 text-xs text-[#6C757D]">Client akan mendapat akses ke subnet &amp; NAT di belakang site yang dipilih.</p>
-					}
-				</div>
-				<label class="block text-sm font-semibold">
-					Allowed CIDRs Tambahan (opsional)
-					<textarea name="allowed_cidrs" rows="2" placeholder="10.10.7.0/24" class={ inputClass(f.E("allowed_cidrs")) + " font-mono" }>{ f.V("allowed_cidrs") }</textarea>
-					<span class="mt-1 block text-xs font-normal text-[#6C757D]">Opsional — subnet kustom tambahan (satu CIDR per baris/koma).</span>
-					if f.E("allowed_cidrs") != "" {
-						<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("allowed_cidrs") }</span>
-					}
+templ inlinePKISelector(f Form, targetType string) {
+	<div class="space-y-3 rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] p-3">
+		<div class="text-xs font-semibold text-[#212529]">Sertifikat X.509 (PKI — tanpa perlu pindah tab)</div>
+		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+			<label class="radio-card text-xs">
+				<input
+					type="radio"
+					name="cert_mode"
+					value="new"
+					checked?={ f.V("cert_mode") == "new" || (f.V("cert_mode") == "" && !hasCertType(f.Certs, targetType)) }
+					class="mt-1 h-4 w-4 accent-[#2F6BC4]"
+				/>
+				<span>
+					<strong class="block text-sm text-[#212529]">Create New Certificate Now</strong>
+					<span class="text-[#6C757D]">Otomatis terbitkan sertifikat baru di PKI gateway saat simpan.</span>
+				</span>
+			</label>
+			<label class="radio-card text-xs">
+				<input
+					type="radio"
+					name="cert_mode"
+					value="existing"
+					checked?={ f.V("cert_mode") == "existing" || (f.V("cert_mode") == "" && hasCertType(f.Certs, targetType)) }
+					class="mt-1 h-4 w-4 accent-[#2F6BC4]"
+				/>
+				<span>
+					<strong class="block text-sm text-[#212529]">Use Existing Certificate</strong>
+					<span class="text-[#6C757D]">Gunakan sertifikat aktif yang sudah diterbitkan di tab PKI.</span>
+				</span>
+			</label>
+		</div>
+		<div data-show-cert-mode="new" class="space-y-3 rounded-md border border-[#DEE2E6] bg-white p-3">
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+				@textInput("Certificate Name (opsional)", "cert_name", f.V("cert_name"), "otomatis (<nama>-cert)", f.E("cert_name"), "", false)
+				@textInput("SAN / Identity (opsional)", "cert_san", f.V("cert_san"), "otomatis (<nama>@vpnaas)", f.E("cert_san"), "", false)
+			</div>
+			<div class="space-y-2">
+				<input type="hidden" name="cert_no_expiration" value="0"/>
+				<label class="flex items-center gap-2 text-xs font-semibold text-[#212529]">
+					<input type="checkbox" name="cert_no_expiration" value="on" checked?={ f.V("cert_no_expiration") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
+					<span>No Expiration (tanpa masa kedaluwarsa)</span>
 				</label>
-			</fieldset>
-			if len(f.Groups) > 0 {
-				<fieldset class="space-y-2 rounded-lg border border-[#DEE2E6] p-3">
-					<legend class="px-1 text-sm font-semibold">C2S Groups (opsional)</legend>
-					<input type="hidden" name="groups_present" value="1"/>
-					<div class="flex flex-wrap gap-3">
-						for _, g := range f.Groups {
-							<label class="flex items-center gap-2 text-sm">
-								<input type="checkbox" name="groups" value={ itoa(g.ID) } checked?={ f.Checked("groups", g.ID) } class="h-4 w-4 accent-[#2F6BC4]"/>
-								<span>{ g.Name }</span>
-							</label>
+				@field("Validity (days)", "cert_validity_days", ternary(f.V("cert_validity_days") != "", f.V("cert_validity_days"), "365"), "text", f.E("cert_validity_days"), "1–3650 hari (diabaikan jika No Expiration dicentang)", false)
+			</div>
+		</div>
+		<div data-show-cert-mode="existing" class="rounded-md border border-[#DEE2E6] bg-white p-3">
+			<label class="block text-xs font-semibold text-[#495057]">
+				Pilih Sertifikat Aktif ({ targetType })
+				if hasCertType(f.Certs, targetType) {
+					<select name="cert_id" class={ inputClass(f.E("cert_id")) }>
+						<option value="">— Pilih sertifikat —</option>
+						for _, cert := range f.Certs {
+							if cert.TargetType == targetType && !cert.Revoked {
+								<option value={ itoa(cert.ID) } selected?={ f.V("cert_id") == itoa(cert.ID) }>{ cert.Name } ({ cert.SAN })</option>
+							}
 						}
-					</div>
-				</fieldset>
+					</select>
+				} else {
+					<span class="mt-1 block text-xs font-normal text-[#6C757D]">Belum ada sertifikat aktif bertipe { targetType }. Pilih "Create New Certificate Now" di atas untuk membuat otomatis.</span>
+				}
+				if f.E("cert_id") != "" {
+					<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("cert_id") }</span>
+				}
+			</label>
+		</div>
+	</div>
+}
+
+templ userAccessFields(f Form) {
+	<fieldset class="space-y-3 rounded-lg border border-[#DEE2E6] p-3">
+		<legend class="px-1 text-sm font-semibold">Tujuan Akses Client (Access Target)</legend>
+		<div>
+			<input type="hidden" name="allow_vpc_present" value="1"/>
+			<input type="hidden" name="vpc_cidr" value={ f.VPCDisplay() }/>
+			<input type="hidden" name="allow_vpc" value="0"/>
+			<label class="flex items-center gap-2 text-sm font-semibold">
+				<input type="checkbox" name="allow_vpc" value="on" checked?={ f.V("allow_vpc") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
+				<span>VPC / NAT Server Gateway (<span class="font-mono text-xs text-[#2F6BC4]">{ f.VPCDisplay() }</span>)</span>
+			</label>
+			<span class="mt-1 block pl-6 text-xs font-normal text-[#6C757D]">Izinkan client mengakses jaringan VPC dan static route lokal yang tersambung ke server VPN ini.</span>
+		</div>
+		<div>
+			<input type="hidden" name="allow_all_sites_present" value="1"/>
+			<input type="hidden" name="allow_all_sites" value="0"/>
+			<label class="flex items-center gap-2 text-sm font-semibold">
+				<input type="checkbox" name="allow_all_sites" value="on" checked?={ f.V("allow_all_sites") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
+				<span>Semua Site S2S yang ada (otomatis ikut site baru)</span>
+			</label>
+			<span class="mt-1 block pl-6 text-xs font-normal text-[#6C757D]">Centang bersama VPC di atas agar client bisa mengakses seluruh site S2S dan VPC sekaligus.</span>
+		</div>
+		<div class="border-t border-[#DEE2E6] pt-4">
+			<div class="text-sm font-semibold text-[#212529]">Atau Pilih Site S2S Tertentu</div>
+			<input type="hidden" name="allowed_sites_present" value="1"/>
+			if len(f.Sites) == 0 {
+				<p class="mt-1 rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]">Belum ada Site S2S terdaftar. Client ini dapat langsung terhubung ke VPC / NAT server gateway.</p>
+			} else {
+				<div class="mt-2 space-y-2">
+					for _, st := range f.Sites {
+						<label class="flex flex-wrap items-center gap-2 text-sm">
+							<input type="checkbox" name="allowed_sites" value={ itoa(st.ID) } data-label={ st.Name } checked?={ f.Checked("allowed_sites", st.ID) } class="h-4 w-4 accent-[#2F6BC4]"/>
+							<span class="font-semibold">{ st.Name }</span>
+							<span class="font-mono text-xs text-[#6C757D]">({ model.Join(st.EffectiveSubnetList()) })</span>
+							@Badge(st.OnlineLabel())
+						</label>
+					}
+				</div>
+				<p class="mt-1 text-xs text-[#6C757D]">Client akan mendapat akses ke subnet &amp; NAT di belakang site yang dipilih.</p>
 			}
-			if hasCertType(f.Certs, "user") || (f.V("auth_method") != "" && f.V("auth_method") != "eap-mschapv2") || f.E("cert_id") != "" || f.E("auth_method") != "" {
-				<fieldset class="space-y-2 rounded-lg border border-[#DEE2E6] p-3">
+		</div>
+		<label class="block text-sm font-semibold">
+			Allowed CIDRs Tambahan (opsional)
+			<textarea name="allowed_cidrs" rows="2" placeholder="10.10.7.0/24" class={ inputClass(f.E("allowed_cidrs")) + " font-mono" }>{ f.V("allowed_cidrs") }</textarea>
+			<span class="mt-1 block text-xs font-normal text-[#6C757D]">Opsional — subnet kustom tambahan (satu CIDR per baris/koma).</span>
+			if f.E("allowed_cidrs") != "" {
+				<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("allowed_cidrs") }</span>
+			}
+		</label>
+	</fieldset>
+	if len(f.Groups) > 0 {
+		<fieldset class="space-y-2 rounded-lg border border-[#DEE2E6] p-3">
+			<legend class="px-1 text-sm font-semibold">C2S Groups (opsional)</legend>
+			<input type="hidden" name="groups_present" value="1"/>
+			<div class="flex flex-wrap gap-3">
+				for _, g := range f.Groups {
+					<label class="flex items-center gap-2 text-sm">
+						<input type="checkbox" name="groups" value={ itoa(g.ID) } data-label={ g.Name } checked?={ f.Checked("groups", g.ID) } class="h-4 w-4 accent-[#2F6BC4]"/>
+						<span>{ g.Name }</span>
+					</label>
+				}
+			</div>
+		</fieldset>
+	}
+}
+
+templ UserForm(f Form) {
+	if !f.Edit() {
+		@ModalWide("Create Account C2S") {
+			<form hx-post="/akun" hx-target="#modal" data-wizard="user" data-initial-step={ f.InitialStep() } class="space-y-4">
+				<div class="wizard-steps" aria-label="Create Account Steps">
+					<button type="button" class="wizard-step is-active" data-wizard-pill="1"><span class="wizard-step-num">1</span><span>Account &amp; Auth (PKI)</span></button>
+					<button type="button" class="wizard-step" data-wizard-pill="2"><span class="wizard-step-num">2</span><span>Access Target</span></button>
+					<button type="button" class="wizard-step" data-wizard-pill="3"><span class="wizard-step-num">3</span><span>Traffic &amp; Review</span></button>
+					<span class="wizard-step"><span class="wizard-step-num">4</span><span>Download Profile</span></span>
+				</div>
+				@ErrorBox(f.Err)
+				<div data-wizard-step="1" class="wizard-panel space-y-4">
+					@field("Username", "username", f.V("username"), "text", f.E("username"), "Unik: huruf, angka, _ @ . : -", true)
+					<fieldset class="space-y-3 rounded-lg border border-[#DEE2E6] p-3">
+						<legend class="px-1 text-sm font-semibold">Authentication Method</legend>
+						<select name="auth_method" data-auth-select class={ inputClass(f.E("auth_method")) }>
+							<option value="eap-mschapv2" selected?={ f.V("auth_method") == "" || f.V("auth_method") == "eap-mschapv2" }>EAP-MSCHAPv2 (Username &amp; Password)</option>
+							<option value="pubkey" selected?={ f.V("auth_method") == "pubkey" }>X.509 Certificate (Mutual Certificate)</option>
+							<option value="eap-tls" selected?={ f.V("auth_method") == "eap-tls" }>EAP-TLS (Client Certificate)</option>
+						</select>
+						if f.E("auth_method") != "" {
+							<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("auth_method") }</span>
+						}
+						<div data-show-auth="eap-mschapv2">
+							<label class="block text-sm font-semibold text-[#212529]">
+								Password
+								<input type="password" name="password" data-pw-create="1" autocomplete="new-password" placeholder="Password baru (8-128 karakter), tidak pernah ditampilkan lagi" class={ inputClass(f.E("password")) }/>
+								if f.E("password") != "" {
+									<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("password") }</span>
+								}
+							</label>
+						</div>
+						<div data-show-auth="pubkey,eap-tls" hidden>
+							@inlinePKISelector(f, "user")
+						</div>
+					</fieldset>
+				</div>
+				<div data-wizard-step="2" class="wizard-panel space-y-4" hidden>
+					@userAccessFields(f)
+				</div>
+				<div data-wizard-step="3" class="wizard-panel space-y-4" hidden>
+					@trafficMode(f)
+					@maxSessions(f)
+					@enabledBox(f.Enabled)
+					<div class="rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] p-4 text-xs space-y-1">
+						<div class="mb-2 text-sm font-semibold text-[#212529]">Ringkasan Akun C2S</div>
+						<div><strong>Username:</strong> <span class="font-mono" data-summary-field="username">—</span></div>
+						<div><strong>Authentication:</strong> <span data-summary-field="auth">—</span></div>
+						<div><strong>Access Target:</strong> <span data-summary-field="targets">—</span></div>
+						<div><strong>Traffic &amp; Limit:</strong> <span data-summary-field="mode">—</span></div>
+					</div>
+				</div>
+				<div class="flex items-center justify-between gap-2 border-t border-[#DEE2E6] pt-4">
+					<button type="button" data-modal-close class="rounded-full border border-[#CED4DA] px-5 py-2 text-sm font-semibold hover:bg-[#F8F9FA]">Cancel</button>
+					<div class="flex items-center gap-2">
+						<button type="button" data-wizard-prev hidden class="rounded-full border border-[#CED4DA] px-5 py-2 text-sm font-semibold hover:bg-[#F8F9FA]">← Back</button>
+						<button type="button" data-wizard-next class="rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]">Next →</button>
+						<button type="submit" data-wizard-submit hidden class="rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]">Create Account &amp; Continue →</button>
+					</div>
+				</div>
+			</form>
+		}
+	} else {
+		@Modal("Edit Account") {
+			<form hx-put={ idURL("/akun", f.ID, "") } hx-target="#modal" class="space-y-4">
+				@ErrorBox(f.Err)
+				@field("Username", "username", f.V("username"), "text", f.E("username"), "", true)
+				<fieldset class="space-y-3 rounded-lg border border-[#DEE2E6] p-3">
 					<legend class="px-1 text-sm font-semibold">Authentication Method</legend>
-					<select name="auth_method" class={ inputClass(f.E("auth_method")) }>
+					<select name="auth_method" data-auth-select class={ inputClass(f.E("auth_method")) }>
 						<option value="eap-mschapv2" selected?={ f.V("auth_method") == "" || f.V("auth_method") == "eap-mschapv2" }>EAP-MSCHAPv2 (Username &amp; Password)</option>
 						<option value="pubkey" selected?={ f.V("auth_method") == "pubkey" }>X.509 Certificate (Mutual Certificate)</option>
 						<option value="eap-tls" selected?={ f.V("auth_method") == "eap-tls" }>EAP-TLS (Client Certificate)</option>
@@ -389,27 +508,20 @@ templ UserForm(f Form) {
 					if f.E("auth_method") != "" {
 						<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("auth_method") }</span>
 					}
-					<label class="block text-xs font-semibold text-[#495057]">
-						Client Certificate (untuk X.509 / EAP-TLS)
-						<select name="cert_id" class={ inputClass(f.E("cert_id")) }>
-							<option value="">— Tanpa sertifikat client —</option>
-							for _, cert := range f.Certs {
-								if cert.TargetType == "user" && !cert.Revoked {
-									<option value={ itoa(cert.ID) } selected?={ f.V("cert_id") == itoa(cert.ID) }>{ cert.Name } ({ cert.SAN })</option>
-								}
-							}
-						</select>
-						if f.E("cert_id") != "" {
-							<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("cert_id") }</span>
-						}
-					</label>
+					<div data-show-auth="eap-mschapv2">
+						@field("Password", "password", "", "password", f.E("password"), "Kosongkan untuk mempertahankan password lama", false)
+					</div>
+					<div data-show-auth="pubkey,eap-tls" hidden>
+						@inlinePKISelector(f, "user")
+					</div>
 				</fieldset>
-			}
-			@trafficMode(f)
-			@maxSessions(f)
-			@enabledBox(f.Enabled)
-			@formFooter(ternary(f.Edit(), "Save", "Create"))
-		</form>
+				@userAccessFields(f)
+				@trafficMode(f)
+				@maxSessions(f)
+				@enabledBox(f.Enabled)
+				@formFooter("Save")
+			</form>
+		}
 	}
 }
 
@@ -468,7 +580,18 @@ templ accountActions(u model.User) {
 }
 
 templ UserConfigureModal(d UserConfigureData) {
-	@ModalWide("Detail Account: " + d.User.Username) {
+	@ModalWide(ternary(d.AfterCreate, "Account Ready — Download Profile: "+d.User.Username, "Detail Account: "+d.User.Username)) {
+		if d.AfterCreate {
+			<div class="wizard-steps" aria-label="Create Account Steps">
+				<span class="wizard-step is-done"><span class="wizard-step-num">✓</span><span>Account &amp; Auth (PKI)</span></span>
+				<span class="wizard-step is-done"><span class="wizard-step-num">✓</span><span>Access Target</span></span>
+				<span class="wizard-step is-done"><span class="wizard-step-num">✓</span><span>Traffic &amp; Review</span></span>
+				<span class="wizard-step is-active"><span class="wizard-step-num">4</span><span>Download Profile</span></span>
+			</div>
+			<div class="mb-4 rounded-lg border border-[#BADBCC] bg-[#E6F4EA] px-4 py-3 text-sm text-[#1E7B34]">
+				<strong>Akun C2S berhasil dibuat!</strong> Unduh konfigurasi dan sertifikat di bawah ini untuk langsung menghubungkan perangkat client.
+			</div>
+		}
 		@ErrorBox(d.Err)
 		if d.Err == "" {
 			<div class="space-y-4 text-sm">
@@ -479,10 +602,12 @@ templ UserConfigureModal(d UserConfigureData) {
 						@Badge(d.User.AuthLabel())
 						@Badge("FIPS IKEv2")
 					</div>
-					<div class="flex flex-wrap items-center gap-2">
-						<button type="button" hx-get={ idURL("/akun", d.User.ID, "/ubah") } hx-target="#modal" class="rounded-full bg-[#2F6BC4] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2559A8]">Edit Account</button>
-						<button type="button" hx-get={ idURL("/akun", d.User.ID, "/password") } hx-target="#modal" class="rounded-full border border-[#CED4DA] px-4 py-2 text-xs font-semibold text-[#212529] hover:bg-[#F8F9FA]">Reset Password</button>
-					</div>
+					if !d.AfterCreate {
+						<div class="flex flex-wrap items-center gap-2">
+							<button type="button" hx-get={ idURL("/akun", d.User.ID, "/ubah") } hx-target="#modal" class="rounded-full bg-[#2F6BC4] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2559A8]">Edit Account</button>
+							<button type="button" hx-get={ idURL("/akun", d.User.ID, "/password") } hx-target="#modal" class="rounded-full border border-[#CED4DA] px-4 py-2 text-xs font-semibold text-[#212529] hover:bg-[#F8F9FA]">Reset Password</button>
+						</div>
+					}
 				</div>
 				<div class="rounded-lg bg-[#F8F9FA] p-4 font-mono text-xs space-y-1">
 					<div><strong>Server Gateway (Remote Addr &amp; ID):</strong> { ternary(d.HubPublicIP != "", d.HubPublicIP, "—") } · UDP 500 &amp; 4500</div>
@@ -531,7 +656,7 @@ templ UserConfigureModal(d UserConfigureData) {
 			</div>
 		}
 		<div class="mt-5 flex justify-end border-t border-[#DEE2E6] pt-4">
-			<button type="button" data-modal-close class="rounded-full border border-[#CED4DA] px-5 py-2 text-sm font-semibold hover:bg-[#F8F9FA]">Close</button>
+			<button type="button" data-modal-close class={ ternary(d.AfterCreate, "rounded-full bg-[#2F6BC4] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2559A8]", "rounded-full border border-[#CED4DA] px-5 py-2 text-sm font-semibold hover:bg-[#F8F9FA]") }>{ ternary(d.AfterCreate, "Done", "Close") }</button>
 		</div>
 	}
 }

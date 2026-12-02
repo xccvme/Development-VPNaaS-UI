@@ -186,10 +186,17 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	case len(parts) == 3 && parts[0] == "sites" && parts[2] == "config":
 		f.queries = append(f.queries, r.URL.RawQuery)
+		vendor := r.URL.Query().Get("vendor")
+		if vendor == "json" {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("Content-Disposition", `attachment; filename="VPNaaS-Site-`+parts[1]+`.json"`)
+			out(200, map[string]any{"schema": "vpnaas-s2s-profile/v1", "vendor": "json", "site_id": parts[1]})
+			return
+		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Header().Set("Content-Disposition", `attachment; filename="site-`+parts[1]+`-`+r.URL.Query().Get("vendor")+`.cfg"`)
+		w.Header().Set("Content-Disposition", `attachment; filename="site-`+parts[1]+`-`+vendor+`.cfg"`)
 		w.WriteHeader(200)
-		w.Write([]byte("# vendor=" + r.URL.Query().Get("vendor") + " site=" + parts[1] + "\n"))
+		w.Write([]byte("# vendor=" + vendor + " site=" + parts[1] + "\n"))
 	case len(parts) == 3 && parts[0] == "sites" && (parts[2] == "connect" || parts[2] == "disconnect") && r.Method == "POST":
 		out(200, map[string]any{"ok": true, "output": "site-n-" + parts[1] + " " + parts[2] + " ok"})
 	case len(parts) == 3 && parts[0] == "users" && parts[2] == "disconnect" && r.Method == "POST":
@@ -242,6 +249,30 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 1 && r.Method == "GET":
 		out(200, *f.list(path))
 	case len(parts) == 1 && r.Method == "POST":
+		if cc, ok := body["create_cert"].(map[string]any); ok && (path == "sites" || path == "users") {
+			f.nextID++
+			certID := f.nextID
+			tt := "site"
+			if path == "users" {
+				tt = "user"
+			}
+			cName := strFromMap(cc, "name")
+			if cName == "" {
+				cName = "inline-cert"
+			}
+			san := strFromMap(cc, "san")
+			if san == "" {
+				san = cName + "@vpnaas"
+			}
+			noExp, _ := cc["no_expiration"].(bool)
+			f.certs = append(f.certs, map[string]any{
+				"id": float64(certID), "name": cName, "target_type": tt, "san": san,
+				"serial": "00BB", "not_after": "2027-01-01", "days_remaining": 365.0,
+				"no_expiration": noExp, "revoked": false,
+			})
+			body["cert_id"] = float64(certID)
+			delete(body, "create_cert")
+		}
 		f.nextID++
 		body["id"] = float64(f.nextID)
 		delete(body, "password")
@@ -430,7 +461,7 @@ func TestPagesRenderAndEscape(t *testing.T) {
 	}
 	checks := map[string][]string{
 		"/ringkasan": {"Dashboard", "Site-to-Site (S2S)", "Client-to-Site (C2S)", "Static Routing", "strongSwan swanctl"},
-		"/sites":     {"site-jkt", "203.0.113.5", "192.168.50.0/24", "Online", "2026-11-26T10:00:00Z", "Detail Site", "Manual Configuration (.conf)", "strongSwan (.conf)", "Root CA (.crt)", "Disconnect"},
+		"/sites":     {"site-jkt", "203.0.113.5", "192.168.50.0/24", "Online", "2026-11-26T10:00:00Z", "Detail Site", "Download Configuration", "strongSwan (.conf)", "Profile JSON (.json)", "Root CA (.crt)", "Disconnect"},
 		"/akun":      {"poc-client", "Enabled", "Disabled", "Online", "Offline", "10.250.0.4", "Split", "Detail Account", "/unduh/akun/3/manual.conf", "/unduh/akun/3/profil.json", "/unduh/akun/3/vpnaas-ca.crt"},
 		"/kebijakan": {"lan", "10.250.0.0/24", "TCP"},
 		"/status":    {"ESTABLISHED", "strongSwan swanctl", "pool-3"},
@@ -527,8 +558,11 @@ func TestUserCRUD(t *testing.T) {
 	e := setup(t)
 	e.login()
 	res, body := e.do("POST", "/akun", url.Values{"username": {"tmp-user"}, "password": {"Secret-123"}, "allowed_cidrs": {"10.10.7.0/24\n192.168.9.0/24"}, "enabled": {"on"}}, e.safe())
-	if res.StatusCode != 200 || !strings.Contains(res.Header.Get("HX-Trigger"), "vpnaas:close") {
-		t.Fatalf("create: %d %s", res.StatusCode, body)
+	if res.StatusCode != 200 || !strings.Contains(res.Header.Get("HX-Trigger"), "vpnaas:changed") || strings.Contains(res.Header.Get("HX-Trigger"), "vpnaas:close") {
+		t.Fatalf("create: %d trig=%q body=%s", res.StatusCode, res.Header.Get("HX-Trigger"), body)
+	}
+	if !strings.Contains(body, "Account Ready") || !strings.Contains(body, "tmp-user") || !strings.Contains(body, "/manual.conf") {
+		t.Fatalf("create did not transition to Step 4 Download Profile: %s", body)
 	}
 	last := e.api.bodies[len(e.api.bodies)-1]
 	if last["username"] != "tmp-user" || last["password"] != "Secret-123" || last["enabled"] != true || len(last["allowed_cidrs"].([]any)) != 2 {
@@ -538,11 +572,11 @@ func TestUserCRUD(t *testing.T) {
 		t.Fatal("UI must send default split traffic_mode")
 	}
 	id := strconv.Itoa(e.api.nextID)
-	// Validation error re-renders form without calling upstream
-	n := len(e.api.calls)
+	// Validation error re-renders form without submitting mutation upstream
+	nBodies := len(e.api.bodies)
 	res, body = e.do("POST", "/akun", url.Values{"username": {"bad user"}, "password": {"x"}}, e.safe())
-	if res.StatusCode != 200 || !strings.Contains(body, "Username 1-128") || len(e.api.calls) != n {
-		t.Fatalf("validation: %d", res.StatusCode)
+	if res.StatusCode != 200 || !strings.Contains(body, "Username 1-128") || len(e.api.bodies) != nBodies {
+		t.Fatalf("validation: %d bodies=%d", res.StatusCode, len(e.api.bodies))
 	}
 	// Edit without password keeps it; enabled unchecked → false
 	res, _ = e.do("PUT", "/akun/"+id, url.Values{"username": {"tmp-user"}, "allowed_cidrs": {"10.10.7.0/24"}}, e.safe())

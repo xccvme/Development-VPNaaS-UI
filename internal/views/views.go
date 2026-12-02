@@ -64,12 +64,21 @@ type SiteConfigureData struct {
 	Err         string
 }
 
+type SiteDownloadData struct {
+	Site        model.MultiSite
+	HubPublicIP string
+	Cert        *model.CertRecord
+	AfterCreate bool
+	Err         string
+}
+
 type UserConfigureData struct {
 	User        model.User
 	HubPublicIP string
 	SiteNames   map[int]string
 	GroupNames  map[int]string
 	Cert        *model.CertRecord
+	AfterCreate bool
 	Err         string
 }
 
@@ -174,6 +183,7 @@ type Audit struct {
 // Form carries values and choice options for create/edit modals.
 type Form struct {
 	ID          int
+	ErrorStep   int
 	Values      map[string]string
 	Enabled     bool
 	Errs        forms.Errors
@@ -184,6 +194,13 @@ type Form struct {
 	Users       []model.User
 	Certs       []model.CertRecord
 	SelectedIDs map[string]map[int]bool
+}
+
+func (f Form) InitialStep() string {
+	if f.ErrorStep >= 1 && f.ErrorStep <= 3 {
+		return strconv.Itoa(f.ErrorStep)
+	}
+	return "1"
 }
 
 func (f Form) V(k string) string { return f.Values[k] }

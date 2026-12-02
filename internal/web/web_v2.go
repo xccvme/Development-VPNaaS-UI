@@ -22,6 +22,7 @@ func (s *Server) routesV2() {
 	s.mux.HandleFunc("GET /sites/baru", s.authed(s.siteForm))
 	s.mux.HandleFunc("GET /sites/{id}/ubah", s.authed(s.siteForm))
 	s.mux.HandleFunc("GET /sites/{id}/configure", s.authed(s.siteConfigure))
+	s.mux.HandleFunc("GET /sites/{id}/download", s.authed(s.siteDownloadModal))
 	s.mux.HandleFunc("GET /sites/{id}/disconnect", s.authed(s.confirmMultiSiteDisconnect))
 	s.mux.HandleFunc("GET /sites/{id}/hapus", s.authed(s.confirm("sites")))
 	s.mux.HandleFunc("POST /sites", s.mutating(s.saveMultiSite))
@@ -266,12 +267,15 @@ func (s *Server) populateSiteFormOptions(r *http.Request, f *views.Form) {
 
 func (s *Server) siteForm(w http.ResponseWriter, r *http.Request, _ auth.Session) {
 	defaults := map[string]string{
-		"allow_vpc": "on",
-		"nat":       "on",
-		"encap":     "on",
-		"dpd_delay": "30",
+		"allow_vpc":    "on",
+		"nat":          "on",
+		"encap":        "on",
+		"start_action": "none",
+		"dpd_delay":    "30",
+		"ike_lifetime": "86400",
+		"esp_lifetime": "86400",
 	}
-	f, ok := s.loadForm(w, r, "sites", []string{"name", "address", "ike_id", "auth_method", "cert_id", "subnets", "dpd_delay", "ike_proposals", "esp_proposals", "description"}, defaults)
+	f, ok := s.loadForm(w, r, "sites", []string{"name", "address", "ike_id", "auth_method", "cert_id", "subnets", "local_ts", "start_action", "dpd_delay", "ike_lifetime", "esp_lifetime", "ike_proposals", "esp_proposals", "description"}, defaults)
 	if !ok {
 		return
 	}
@@ -279,6 +283,7 @@ func (s *Server) siteForm(w http.ResponseWriter, r *http.Request, _ auth.Session
 		f.Values["address"] = ""
 	}
 	f.Values["subnets"] = strings.Join(forms.SplitList(f.Values["subnets"]), "\n")
+	f.Values["local_ts"] = strings.Join(forms.SplitList(f.Values["local_ts"]), "\n")
 	f.SelectedIDs = map[string]map[int]bool{}
 	if f.ID > 0 {
 		if row, err := s.findRecord(r, "sites", f.ID); err == nil {
@@ -296,6 +301,20 @@ func (s *Server) siteForm(w http.ResponseWriter, r *http.Request, _ auth.Session
 	render(w, r, views.SiteForm(f))
 }
 
+func siteErrorStep(errs forms.Errors) int {
+	for _, k := range []string{"name", "address", "ike_id", "auth_method", "psk", "cert_id", "cert_name", "cert_san", "cert_validity_days"} {
+		if errs[k] != "" {
+			return 1
+		}
+	}
+	for _, k := range []string{"subnets", "local_ts", "peer_sites"} {
+		if errs[k] != "" {
+			return 2
+		}
+	}
+	return 3
+}
+
 func (s *Server) saveMultiSite(w http.ResponseWriter, r *http.Request, _ auth.Session) {
 	id := 0
 	if r.PathValue("id") != "" {
@@ -309,10 +328,14 @@ func (s *Server) saveMultiSite(w http.ResponseWriter, r *http.Request, _ auth.Se
 	for _, bk := range []string{"allow_vpc", "nat", "encap"} {
 		f.Values[bk] = ternary(forms.Checkbox(r.PostForm, bk, true), "on", "")
 	}
+	if _, hasNoExp := r.PostForm["cert_no_expiration"]; hasNoExp {
+		f.Values["cert_no_expiration"] = ternary(forms.Checkbox(r.PostForm, "cert_no_expiration", false), "on", "")
+	}
 	f.SelectedIDs = map[string]map[int]bool{"peer_sites": formIntSet(r.PostForm["peer_sites"])}
 	body, errs := forms.MultiSite(r.PostForm, id == 0)
 	if len(errs) > 0 {
 		f.Errs = errs
+		f.ErrorStep = siteErrorStep(errs)
 		s.populateSiteFormOptions(r, &f)
 		render(w, r, views.SiteForm(f))
 		return
@@ -323,13 +346,97 @@ func (s *Server) saveMultiSite(w http.ResponseWriter, r *http.Request, _ auth.Se
 	if id > 0 {
 		method, path = "PUT", "sites/"+strconv.Itoa(id)
 	}
-	if _, err := s.up.JSON(ctx, method, path, body, nil); err != nil {
+	var created model.MultiSite
+	if _, err := s.up.JSON(ctx, method, path, body, &created); err != nil {
 		f.Err = err.Error()
+		f.ErrorStep = 1
 		s.populateSiteFormOptions(r, &f)
 		render(w, r, views.SiteForm(f))
 		return
 	}
+	if id == 0 && created.ID > 0 {
+		savedKeepModal(w, "Site S2S berhasil dibuat")
+		data := s.buildSiteDownloadData(r, created, true)
+		render(w, r, views.SiteDownloadModal(data))
+		return
+	}
 	saved(w, "Site S2S berhasil disimpan")
+}
+
+func (s *Server) buildSiteDownloadData(r *http.Request, st model.MultiSite, afterCreate bool) views.SiteDownloadData {
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	var gw map[string]any
+	var certs []model.CertRecord
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); _, _ = s.up.JSON(ctx, "GET", "gateway", nil, &gw) }()
+	go func() { defer wg.Done(); _, _ = s.up.JSON(ctx, "GET", "pki/certs", nil, &certs) }()
+	wg.Wait()
+	data := views.SiteDownloadData{Site: st, AfterCreate: afterCreate}
+	if ip, ok := gw["public_ip"].(string); ok {
+		data.HubPublicIP = ip
+	}
+	if st.CertID != nil {
+		for _, c := range certs {
+			if c.ID == *st.CertID {
+				cc := c
+				data.Cert = &cc
+				break
+			}
+		}
+	}
+	return data
+}
+
+func (s *Server) siteDownloadModal(w http.ResponseWriter, r *http.Request, _ auth.Session) {
+	id, ok := pathID(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	var sites []model.MultiSite
+	_, err := s.up.JSON(ctx, "GET", "sites", nil, &sites)
+	if err != nil {
+		render(w, r, views.SiteDownloadModal(views.SiteDownloadData{Err: err.Error()}))
+		return
+	}
+	for _, st := range sites {
+		if st.ID == id {
+			render(w, r, views.SiteDownloadModal(s.buildSiteDownloadData(r, st, false)))
+			return
+		}
+	}
+	render(w, r, views.SiteDownloadModal(views.SiteDownloadData{Err: "Site tidak ditemukan"}))
+}
+
+func (s *Server) buildUserConfigureData(r *http.Request, u model.User, afterCreate bool) views.UserConfigureData {
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	var certs []model.CertRecord
+	var gw map[string]any
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); _, _ = s.up.JSON(ctx, "GET", "gateway", nil, &gw) }()
+	go func() { defer wg.Done(); _, _ = s.up.JSON(ctx, "GET", "pki/certs", nil, &certs) }()
+	wg.Wait()
+	siteNames, groupNames := s.lookupSiteGroupNames(r)
+	data := views.UserConfigureData{User: u, SiteNames: siteNames, GroupNames: groupNames, AfterCreate: afterCreate}
+	if ip, ok := gw["public_ip"].(string); ok {
+		data.HubPublicIP = ip
+	}
+	if u.CertID != nil {
+		for _, c := range certs {
+			if c.ID == *u.CertID {
+				cc := c
+				data.Cert = &cc
+				break
+			}
+		}
+	}
+	return data
 }
 
 func (s *Server) siteConfigure(w http.ResponseWriter, r *http.Request, _ auth.Session) {
@@ -474,7 +581,10 @@ func (s *Server) multiSiteAction(action string) handler {
 func (s *Server) downloadMultiSiteConfig(w http.ResponseWriter, r *http.Request, _ auth.Session) {
 	id, ok := pathID(r)
 	vendor := r.PathValue("vendor")
-	valid := map[string]bool{"generic": true, "swanctl": true, "script": true, "mikrotik": true, "fortigate": true, "cisco": true}
+	valid := map[string]bool{
+		"swanctl": true, "ipsec_conf": true, "json": true, "generic": true,
+		"script": true, "mikrotik": true, "fortigate": true, "cisco": true,
+	}
 	if !ok || !valid[vendor] {
 		jsonError(w, http.StatusNotFound, "Vendor config tidak dikenal")
 		return
@@ -493,7 +603,11 @@ func (s *Server) downloadMultiSiteConfig(w http.ResponseWriter, r *http.Request,
 	if cd := res.Header.Get("Content-Disposition"); cd != "" {
 		w.Header().Set("Content-Disposition", cd)
 	}
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	if vendor == "json" {
+		w.Header().Set("Content-Type", "application/json")
+	} else {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(res.Body)
 }

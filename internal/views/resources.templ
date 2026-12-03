@@ -34,16 +34,21 @@ templ field(label, name, value, typ, errMsg, hint string, required bool) {
 	<label class="block text-sm font-semibold text-[#212529]">
 		{ label }
 		if typ == "password" {
-			<input
-				type="password"
-				name={ name }
-				autocomplete="new-password"
-				placeholder={ hint }
-				if required {
-					required
-				}
-				class={ inputClass(errMsg) }
-			/>
+			<div class="pw-field">
+				<input
+					type="password"
+					name={ name }
+					autocomplete="new-password"
+					placeholder={ hint }
+					if required {
+						required
+					}
+					class={ inputClass(errMsg) }
+				/>
+				<button type="button" class="pw-toggle" data-pw-toggle aria-pressed="false" aria-label="Show secret">
+					@eyeIcons()
+				</button>
+			</div>
 		} else {
 			<input
 				type={ typ }
@@ -486,7 +491,12 @@ templ UserForm(f Form) {
 						<div data-show-auth="eap-mschapv2">
 							<label class="block text-sm font-semibold text-[#212529]">
 								Password
-								<input type="password" name="password" data-pw-create="1" autocomplete="new-password" placeholder="8–128 chars" class={ inputClass(f.E("password")) }/>
+								<div class="pw-field">
+									<input type="password" name="password" data-pw-create="1" autocomplete="new-password" placeholder="8–128 chars" class={ inputClass(f.E("password")) }/>
+									<button type="button" class="pw-toggle" data-pw-toggle aria-pressed="false" aria-label="Show password">
+										@eyeIcons()
+									</button>
+								</div>
 								if f.E("password") != "" {
 									<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("password") }</span>
 								}
@@ -665,11 +675,48 @@ templ UserConfigureModal(d UserConfigureData) {
 						<div><strong>Client Certificate:</strong> { d.Cert.Name } (SAN: { d.Cert.SAN } · Serial #{ d.Cert.Serial })</div>
 					}
 				</div>
-				<div>
-					<div class="mb-2 text-xs font-semibold text-[#495057]">Download Client Profile &amp; Config</div>
+				<div data-vault data-vault-url={ idURL("/akun", d.User.ID, "/vault") } class="rounded-lg border border-[#DEE2E6] bg-white p-3">
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<div class="text-xs font-semibold text-[#495057]">Credentials Vault</div>
+						<button type="button" class="vault-toggle" data-vault-toggle aria-pressed="false" aria-label="Show credentials">
+							@eyeIcons()
+							<span data-vault-label>Show</span>
+						</button>
+					</div>
+					<div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 font-mono text-xs">
+						<div class="rounded bg-[#F8F9FA] px-3 py-2">
+							<span class="font-sans text-[#6C757D]">Username: </span>
+							<span data-vault-user class="font-semibold text-[#212529]">••••••••</span>
+						</div>
+						<div class="rounded bg-[#F8F9FA] px-3 py-2">
+							<span class="font-sans text-[#6C757D]">Password: </span>
+							if d.User.AuthMethod == "" || d.User.AuthMethod == "eap-mschapv2" {
+								<span data-vault-pass class="font-semibold text-[#212529]">••••••••••••</span>
+							} else {
+								<span class="font-sans text-[#6C757D]">Auth via { d.User.AuthLabel() }</span>
+							}
+						</div>
+					</div>
+				</div>
+				<div class="space-y-2">
+					<div class="text-xs font-semibold text-[#495057]">Download Client Profile &amp; Config</div>
+					<div class="dl-grid-3">
+						<a href={ templ.URL(idURL("/unduh/akun", d.User.ID, "/apple.mobileconfig")) } download class="rounded-lg bg-[#2F6BC4] px-3 py-2.5 text-center text-white hover:bg-[#2559A8]">
+							<span class="block text-sm font-semibold">iOS / macOS (.mobileconfig)</span>
+							<span class="block text-xs text-white/80">Root CA · IPsec · Split Routes</span>
+						</a>
+						<a href={ templ.URL(idURL("/unduh/akun", d.User.ID, "/android.sswan")) } download class="rounded-lg bg-[#2F6BC4] px-3 py-2.5 text-center text-white hover:bg-[#2559A8]">
+							<span class="block text-sm font-semibold">Android / strongSwan (.sswan)</span>
+							<span class="block text-xs text-white/80">Root CA · FIPS · Split Subnets</span>
+						</a>
+						<a href={ templ.URL(idURL("/unduh/akun", d.User.ID, "/windows.ps1")) } download class="rounded-lg bg-[#2F6BC4] px-3 py-2.5 text-center text-white hover:bg-[#2559A8]">
+							<span class="block text-sm font-semibold">Windows PowerShell (.ps1)</span>
+							<span class="block text-xs text-white/80">Run as Admin · CA · IPsec · Routes</span>
+						</a>
+					</div>
 					<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-						<a href={ templ.URL(idURL("/unduh/akun", d.User.ID, "/manual.conf")) } download class="rounded-lg bg-[#2F6BC4] px-3 py-2.5 text-center font-semibold text-white hover:bg-[#2559A8]">Manual Config (.conf)</a>
-						<a href={ templ.URL(idURL("/unduh/akun", d.User.ID, "/profil.json")) } download class="rounded-lg border border-[#CED4DA] px-3 py-2.5 text-center font-semibold text-[#212529] hover:bg-[#F8F9FA]">VPN Profile (.json)</a>
+						<a href={ templ.URL(idURL("/unduh/akun", d.User.ID, "/manual.conf")) } download class="rounded-lg border border-[#CED4DA] px-3 py-2 text-center font-semibold text-[#212529] hover:bg-[#F8F9FA]">Manual Config (.conf)</a>
+						<a href={ templ.URL(idURL("/unduh/akun", d.User.ID, "/profil.json")) } download class="rounded-lg border border-[#CED4DA] px-3 py-2 text-center font-semibold text-[#212529] hover:bg-[#F8F9FA]">VPN Profile (.json)</a>
 					</div>
 				</div>
 				<div class="rounded-lg border border-[#DEE2E6] p-3">

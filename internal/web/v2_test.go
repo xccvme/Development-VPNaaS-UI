@@ -218,11 +218,42 @@ func TestV2C2SSelectiveSiteAccessProfilesAndDisconnect(t *testing.T) {
 		t.Fatalf("edited destinations mismatch: %#v", last)
 	}
 
-	// Detail Account modal (includes Edit Account + Reset Password + clean downloads)
+	// Detail Account modal (includes Edit Account + Reset Password + Credentials Vault + 3 platform downloads + manual/json)
 	_, uCfg := e.do("GET", "/akun/3/configure", nil, hx)
-	for _, want := range []string{"Detail Account: poc-client", "Edit Account", `hx-get="/akun/3/ubah"`, "Reset Password", `hx-get="/akun/3/password"`, "192.0.2.10", "/unduh/akun/3/manual.conf", "/unduh/akun/3/profil.json", "/unduh/akun/3/vpnaas-ca.crt"} {
+	for _, want := range []string{
+		"Detail Account: poc-client", "Edit Account", `hx-get="/akun/3/ubah"`, "Reset Password", `hx-get="/akun/3/password"`, "192.0.2.10",
+		"Credentials Vault", `data-vault-url="/akun/3/vault"`, `data-vault-toggle`, "••••••••",
+		"/unduh/akun/3/apple.mobileconfig", "iOS / macOS (.mobileconfig)",
+		"/unduh/akun/3/android.sswan", "Android / strongSwan (.sswan)",
+		"/unduh/akun/3/windows.ps1", "Windows PowerShell (.ps1)",
+		"/unduh/akun/3/manual.conf", "/unduh/akun/3/profil.json", "/unduh/akun/3/vpnaas-ca.crt",
+	} {
 		if !strings.Contains(uCfg, want) {
 			t.Errorf("detail akun modal missing %q", want)
+		}
+	}
+	// Initial Detail Account HTML must NEVER leak plaintext password before vault reveal
+	if strings.Contains(uCfg, "DO-NOT-EXPORT") {
+		t.Errorf("detail akun modal leaked password in initial HTML")
+	}
+	// Vault endpoint returns only username/password/auth_method with no-store
+	vRes, vBody := e.do("GET", "/akun/3/vault", nil, nil)
+	if vRes.StatusCode != 200 || vRes.Header.Get("Cache-Control") != "no-store" || !strings.Contains(vBody, `"username":"poc-client"`) || !strings.Contains(vBody, `"password":"DO-NOT-EXPORT"`) || strings.Contains(vBody, "ca_certificate") {
+		t.Fatalf("vault endpoint mismatch: %d %q", vRes.StatusCode, vBody)
+	}
+	// Password/PSK eye icons present on Login (logged out), Create Account C2S, Reset Password, and Add Site S2S
+	eLoggedOut := setup(t)
+	_, loginHTML := eLoggedOut.do("GET", "/login", nil, nil)
+	if !strings.Contains(loginHTML, `data-pw-toggle`) || !strings.Contains(loginHTML, `class="pw-field"`) {
+		t.Errorf("/login missing password eye toggle")
+	}
+	if unauthVault, _ := eLoggedOut.do("GET", "/akun/3/vault", nil, nil); unauthVault.StatusCode != 401 {
+		t.Errorf("unauthenticated /akun/3/vault expected 401, got %d", unauthVault.StatusCode)
+	}
+	for _, ep := range []string{"/akun/baru", "/akun/3/ubah", "/akun/3/password", "/sites/baru"} {
+		_, html := e.do("GET", ep, nil, hx)
+		if !strings.Contains(html, `data-pw-toggle`) || !strings.Contains(html, `class="pw-field"`) {
+			t.Errorf("%s missing password eye toggle", ep)
 		}
 	}
 	res, body := e.do("GET", "/unduh/akun/3/manual.conf", nil, nil)

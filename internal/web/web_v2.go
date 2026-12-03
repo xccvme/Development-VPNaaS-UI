@@ -32,8 +32,9 @@ func (s *Server) routesV2() {
 	s.mux.HandleFunc("POST /sites/{id}/disconnect", s.mutating(s.multiSiteAction("disconnect")))
 	s.mux.HandleFunc("GET /unduh/sites/{id}/{vendor}", s.authed(s.downloadMultiSiteConfig))
 
-	// C2S configure modal, manual .conf & explicit session disconnect
+	// C2S configure modal, credentials vault, manual .conf & explicit session disconnect
 	s.mux.HandleFunc("GET /akun/{id}/configure", s.authed(s.userConfigure))
+	s.mux.HandleFunc("GET /akun/{id}/vault", s.authed(s.userVault))
 	s.mux.HandleFunc("GET /unduh/akun/{id}/manual.conf", s.authed(s.downloadUserFormat("manual", "text/plain; charset=utf-8", "VPNaaS-Client-", ".conf")))
 	s.mux.HandleFunc("POST /akun/{id}/disconnect", s.mutating(s.disconnectUserAll))
 	s.mux.HandleFunc("POST /akun/{id}/sesi/{ike_id}/disconnect", s.mutating(s.disconnectUserOne))
@@ -537,6 +538,31 @@ func (s *Server) userConfigure(w http.ResponseWriter, r *http.Request, _ auth.Se
 		data.Err = "Akun tidak ditemukan"
 	}
 	render(w, r, views.UserConfigureModal(data))
+}
+
+func (s *Server) userVault(w http.ResponseWriter, r *http.Request, _ auth.Session) {
+	res, ok := s.profile(w, r)
+	if !ok {
+		return
+	}
+	var p map[string]any
+	if json.Unmarshal(res.Body, &p) != nil || p == nil {
+		jsonError(w, http.StatusBadGateway, "Profil akun dari backend tidak valid")
+		return
+	}
+	username, _ := p["username"].(string)
+	password, _ := p["password"].(string)
+	authMethod, _ := p["auth_method"].(string)
+	if authMethod == "" {
+		authMethod = "eap-mschapv2"
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(map[string]string{
+		"username":    username,
+		"password":    password,
+		"auth_method": authMethod,
+	})
 }
 
 func (s *Server) confirmMultiSiteDisconnect(w http.ResponseWriter, r *http.Request, _ auth.Session) {

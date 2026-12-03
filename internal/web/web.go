@@ -141,7 +141,7 @@ func isHX(r *http.Request) bool { return r.Header.Get("HX-Request") == "true" }
 // downloads and HTMX requests get 401.
 func wantsHTML(r *http.Request) bool {
 	p := r.URL.Path
-	return r.Method == http.MethodGet && !isHX(r) && !strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/unduh/") && !strings.HasPrefix(p, "/downloads/") && p != "/session"
+	return r.Method == http.MethodGet && !isHX(r) && !strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/unduh/") && !strings.HasPrefix(p, "/downloads/") && !strings.HasSuffix(p, "/vault") && p != "/session"
 }
 
 func jsonError(w http.ResponseWriter, code int, msg string) {

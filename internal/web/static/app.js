@@ -429,4 +429,62 @@
 
   document.addEventListener('DOMContentLoaded', () => initInteractive(document));
   document.addEventListener('htmx:afterSwap', (e) => initInteractive(e.detail.target || document));
+
+  // Password / PSK visibility eye toggles and Detail Account Credentials Vault (default hidden).
+  document.addEventListener('click', (e) => {
+    if (!(e.target instanceof Element)) return;
+    const pwBtn = e.target.closest('[data-pw-toggle]');
+    if (pwBtn) {
+      e.preventDefault();
+      const wrap = pwBtn.closest('.pw-field');
+      const input = wrap ? wrap.querySelector('input') : null;
+      if (!input) return;
+      const showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      pwBtn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+      pwBtn.setAttribute('aria-label', showing ? 'Show secret' : 'Hide secret');
+      return;
+    }
+    const vaultBtn = e.target.closest('[data-vault-toggle]');
+    if (vaultBtn) {
+      e.preventDefault();
+      const box = vaultBtn.closest('[data-vault]');
+      if (!box) return;
+      const uEl = box.querySelector('[data-vault-user]');
+      const pEl = box.querySelector('[data-vault-pass]');
+      const lbl = vaultBtn.querySelector('[data-vault-label]');
+      const isOpen = vaultBtn.getAttribute('aria-pressed') === 'true';
+      if (isOpen) {
+        if (uEl) uEl.textContent = '••••••••';
+        if (pEl) pEl.textContent = '••••••••••••';
+        vaultBtn.setAttribute('aria-pressed', 'false');
+        vaultBtn.setAttribute('aria-label', 'Show credentials');
+        if (lbl) lbl.textContent = 'Show';
+        return;
+      }
+      const url = box.getAttribute('data-vault-url');
+      if (!url) return;
+      vaultBtn.disabled = true;
+      fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+        .then(({ ok, data }) => {
+          if (!ok) {
+            const msg = (data && data.detail) ? data.detail : 'Gagal memuat kredensial akun';
+            if (uEl) uEl.textContent = msg;
+            return;
+          }
+          if (uEl) uEl.textContent = data.username || '—';
+          if (pEl) pEl.textContent = data.password || '—';
+          vaultBtn.setAttribute('aria-pressed', 'true');
+          vaultBtn.setAttribute('aria-label', 'Hide credentials');
+          if (lbl) lbl.textContent = 'Hide';
+        })
+        .catch(() => {
+          if (uEl) uEl.textContent = 'Gagal memuat kredensial';
+        })
+        .finally(() => {
+          vaultBtn.disabled = false;
+        });
+    }
+  });
 })();

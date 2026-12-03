@@ -183,6 +183,24 @@ func User(v url.Values, create bool) (map[string]any, Errors) {
 		}
 	}
 
+	accessMode := get(v, "access_mode")
+	if accessMode == "group" {
+		// Group-driven access: clear direct overrides so access is inherited purely from selected C2S Group(s).
+		body["allow_vpc"] = false
+		body["allow_all_sites"] = false
+		body["allowed_sites"] = []int{}
+		body["allowed_cidrs"] = []string{}
+		groupIDs, okIDs := parseIntList(v["groups"])
+		if !okIDs {
+			errs["groups"] = "ID grup tidak valid"
+		} else if len(groupIDs) == 0 {
+			errs["groups"] = "Pilih minimal satu C2S Group"
+		} else {
+			body["groups"] = groupIDs
+		}
+		return body, errs
+	}
+
 	hasSitesField := false
 	var allowedSites []int
 	if _, ok := v["allowed_sites_present"]; ok || len(v["allowed_sites"]) > 0 {
@@ -198,7 +216,7 @@ func User(v url.Values, create bool) (map[string]any, Errors) {
 
 	hasGroupsField := false
 	var groupIDs []int
-	if get(v, "group_mode") == "none" {
+	if accessMode == "direct" || get(v, "group_mode") == "none" {
 		hasGroupsField = true
 		groupIDs = []int{}
 		body["groups"] = groupIDs
@@ -243,7 +261,11 @@ func User(v url.Values, create bool) (map[string]any, Errors) {
 			}
 		}
 		if !wantVPC && !wantAllSites && len(cidrs) == 0 && len(allowedSites) == 0 && len(groupIDs) == 0 {
-			errs["allowed_cidrs"] = "Pilih minimal satu tujuan akses: VPC / NAT Server, Semua Site, Site S2S tertentu, Allowed CIDRs, atau Grup C2S"
+			if accessMode == "direct" {
+				errs["allowed_cidrs"] = "Pilih minimal satu Access Target: VPC / LAN Gateway, All S2S Sites, Specific S2S Sites, atau Additional CIDRs"
+			} else {
+				errs["allowed_cidrs"] = "Pilih minimal satu tujuan akses: VPC / NAT Server, Semua Site, Site S2S tertentu, Allowed CIDRs, atau Grup C2S"
+			}
 			return body, errs
 		}
 	} else if len(cidrs) == 0 {

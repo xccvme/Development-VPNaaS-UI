@@ -164,15 +164,12 @@
     const days = root.querySelector('input[name="cert_validity_days"]');
     if (noExp && days) days.disabled = noExp.checked;
 
-    const groupModeChecked = root.querySelector('input[name="group_mode"]:checked');
-    if (groupModeChecked) {
-      const gm = groupModeChecked.value;
-      root.querySelectorAll('[data-show-group-mode]').forEach((panel) => {
-        panel.hidden = (panel.getAttribute('data-show-group-mode') !== gm);
+    const accessModeChecked = root.querySelector('input[name="access_mode"]:checked');
+    if (accessModeChecked) {
+      const am = accessModeChecked.value;
+      root.querySelectorAll('[data-show-access-mode]').forEach((panel) => {
+        panel.hidden = (panel.getAttribute('data-show-access-mode') !== am);
       });
-      if (gm === 'none') {
-        root.querySelectorAll('input[type="checkbox"][name="groups"]').forEach((cb) => { cb.checked = false; });
-      }
     }
   }
 
@@ -232,20 +229,25 @@
           authText = prefix + ' (Existing: ' + lbl + ')';
         }
       }
+      const am = (form.querySelector('input[name="access_mode"]:checked') || {}).value || 'direct';
       const targets = [];
-      if ((form.querySelector('input[type="checkbox"][name="allow_vpc"]') || {}).checked) targets.push('VPC / LAN');
-      if ((form.querySelector('input[type="checkbox"][name="allow_all_sites"]') || {}).checked) targets.push('All Sites');
-      form.querySelectorAll('input[name="allowed_sites"]:checked').forEach((cb) => targets.push('Site: ' + (cb.getAttribute('data-label') || cb.value)));
-      const gm = (form.querySelector('input[name="group_mode"]:checked') || {}).value || 'none';
-      const checkedGroups = gm === 'select' ? Array.from(form.querySelectorAll('input[name="groups"]:checked')).map((cb) => cb.getAttribute('data-label') || cb.value) : [];
-      if (checkedGroups.length) targets.push('Group: ' + checkedGroups.join(', '));
-      const cidrs = ((form.querySelector('[name="allowed_cidrs"]') || {}).value || '').split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean);
-      if (cidrs.length) targets.push('CIDR: ' + cidrs.join(', '));
+      let modeLabel = 'Select Access Target';
+      if (am === 'group') {
+        modeLabel = 'Access Target by C2S Group';
+        const checkedGroups = Array.from(form.querySelectorAll('input[name="groups"]:checked')).map((cb) => cb.getAttribute('data-label') || cb.value);
+        if (checkedGroups.length) targets.push('Group: ' + checkedGroups.join(', '));
+      } else {
+        if ((form.querySelector('input[type="checkbox"][name="allow_vpc"]') || {}).checked) targets.push('VPC / LAN');
+        if ((form.querySelector('input[type="checkbox"][name="allow_all_sites"]') || {}).checked) targets.push('All Sites');
+        form.querySelectorAll('input[name="allowed_sites"]:checked').forEach((cb) => targets.push('Site: ' + (cb.getAttribute('data-label') || cb.value)));
+        const cidrs = ((form.querySelector('[name="allowed_cidrs"]') || {}).value || '').split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean);
+        if (cidrs.length) targets.push('CIDR: ' + cidrs.join(', '));
+      }
       const mode = (form.querySelector('[name="traffic_mode"]') || {}).value === 'full' ? 'Full tunnel' : 'Split tunnel';
       const maxS = (form.querySelector('[name="max_sessions"]') || {}).value || '3';
       set('username', uname);
       set('auth', authText);
-      set('group', checkedGroups.length ? checkedGroups.join(', ') : 'No Group');
+      set('access_mode', modeLabel);
       set('targets', targets.length ? targets.join(' · ') : 'None');
       set('mode', mode + ' · Max ' + maxS + ' sessions');
     }
@@ -297,6 +299,35 @@
             sel.setCustomValidity('');
             return false;
           }
+        }
+      }
+    }
+    if (step === 2 && form.getAttribute('data-wizard') === 'user') {
+      const am = (form.querySelector('input[name="access_mode"]:checked') || {}).value || 'direct';
+      if (am === 'group') {
+        const checked = form.querySelectorAll('input[name="groups"]:checked');
+        if (checked.length === 0) {
+          const target = form.querySelector('input[name="groups"]') || form.querySelector('input[name="access_mode"][value="group"]');
+          if (target) {
+            target.setCustomValidity('Pilih minimal satu C2S Group (buat di menu C2S Groups jika belum ada).');
+            target.reportValidity();
+            target.setCustomValidity('');
+          }
+          return false;
+        }
+      } else {
+        const hasVPC = (form.querySelector('input[type="checkbox"][name="allow_vpc"]') || {}).checked;
+        const hasAll = (form.querySelector('input[type="checkbox"][name="allow_all_sites"]') || {}).checked;
+        const hasSite = form.querySelectorAll('input[name="allowed_sites"]:checked').length > 0;
+        const hasCIDR = ((form.querySelector('[name="allowed_cidrs"]') || {}).value || '').trim().length > 0;
+        if (!hasVPC && !hasAll && !hasSite && !hasCIDR) {
+          const target = form.querySelector('[name="allowed_cidrs"]') || form.querySelector('input[type="checkbox"][name="allow_vpc"]');
+          if (target) {
+            target.setCustomValidity('Pilih minimal satu Access Target (VPC, Site S2S, atau Additional CIDRs).');
+            target.reportValidity();
+            target.setCustomValidity('');
+          }
+          return false;
         }
       }
     }
@@ -380,7 +411,7 @@
 
   document.addEventListener('change', (e) => {
     if (!(e.target instanceof Element)) return;
-    if (e.target.matches('[data-auth-select], input[name="cert_mode"], input[name="cert_no_expiration"], input[name="group_mode"]')) {
+    if (e.target.matches('[data-auth-select], input[name="cert_mode"], input[name="cert_no_expiration"], input[name="access_mode"]')) {
       const form = e.target.closest('form');
       if (form) {
         syncAuthPanels(form);

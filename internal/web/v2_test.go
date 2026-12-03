@@ -142,17 +142,44 @@ func TestV2C2SSelectiveSiteAccessProfilesAndDisconnect(t *testing.T) {
 		{"id": 30.0, "name": "ops-team", "allowed_cidrs": []any{"10.10.7.0/24"}, "allowed_sites": []any{10.0}, "enabled": true},
 	}
 
-	// Create user form shows VPC toggle, All Sites toggle, Multi-Site checkboxes with status, and C2S Group picker (No Group vs Assign C2S Group)
+	// Create user form shows mutual choice: Select Access Target vs Access Target by C2S Group
 	_, form := e.do("GET", "/akun/baru", nil, hx)
-	for _, want := range []string{"Access Target", `name="allow_vpc"`, `name="allow_all_sites"`, "10.10.7.0/24", "site-jkt", "site-sby", "Online", "Offline", `name="allowed_sites"`, `name="group_mode"`, "No Group", "Assign C2S Group", "ops-team", `name="groups"`} {
+	for _, want := range []string{"Access &amp; Group", `name="access_mode"`, "Select Access Target", "Access Target by C2S Group", `name="allow_vpc"`, `name="allow_all_sites"`, "10.10.7.0/24", "site-jkt", "site-sby", "Online", "Offline", `name="allowed_sites"`, "ops-team", "Site: site-jkt", `name="groups"`} {
 		if !strings.Contains(form, want) {
 			t.Errorf("user form missing %q", want)
 		}
 	}
 
-	// Create C2S user with ONLY site-jkt (unchecking allow_vpc & allow_all_sites)
+	// Create C2S user with Access Target by C2S Group (clears direct allow_vpc/allowed_sites/allowed_cidrs)
+	resGrp, _ := e.do("POST", "/akun", url.Values{
+		"username": {"grp-user"}, "password": {"Secret-123"},
+		"access_mode": {"group"},
+		"allow_vpc_present": {"1"}, "vpc_cidr": {"10.10.7.0/24"}, "allow_vpc": {"0", "on"},
+		"allow_all_sites_present": {"1"}, "allow_all_sites": {"0"},
+		"allowed_sites_present": {"1"}, "allowed_sites": {"11"},
+		"groups_present": {"1"}, "groups": {"30"},
+		"enabled": {"on"},
+	}, e.safe())
+	if resGrp.StatusCode != 200 {
+		t.Fatalf("create group-based user: %d", resGrp.StatusCode)
+	}
+	grpBody := e.api.bodies[len(e.api.bodies)-1]
+	if grpBody["allow_vpc"] != false || grpBody["allow_all_sites"] != false {
+		t.Fatalf("group-based user must clear direct flags: %#v", grpBody)
+	}
+	if gs, _ := grpBody["groups"].([]any); len(gs) != 1 || int(gs[0].(float64)) != 30 {
+		t.Fatalf("group-based user expected groups=[30], got %#v", grpBody)
+	}
+	// Editing that group-based user opens with access_mode="group" pre-selected
+	_, grpEditForm := e.do("GET", "/akun/21/ubah", nil, hx)
+	if !strings.Contains(grpEditForm, `name="access_mode" value="group" checked`) {
+		t.Errorf("group-based user edit form must pre-select access_mode=group: %s", grpEditForm)
+	}
+
+	// Create C2S user with ONLY site-jkt (Select Access Target, unchecking allow_vpc & allow_all_sites)
 	res, _ := e.do("POST", "/akun", url.Values{
 		"username": {"field-jkt"}, "password": {"Secret-123"},
+		"access_mode": {"direct"},
 		"allow_vpc_present": {"1"}, "vpc_cidr": {"10.10.7.0/24"}, "allow_vpc": {"0"},
 		"allow_all_sites_present": {"1"}, "allow_all_sites": {"0"},
 		"allowed_cidrs": {""}, "allowed_sites_present": {"1"}, "allowed_sites": {"10"},
@@ -170,13 +197,14 @@ func TestV2C2SSelectiveSiteAccessProfilesAndDisconnect(t *testing.T) {
 		t.Fatalf("expected allowed_sites=[10], got %#v", last)
 	}
 
-	// Edit that site-only user -> enable VPC + ALL SITES ("semuanya site + VPC")!
-	_, editForm := e.do("GET", "/akun/21/ubah", nil, hx)
+	// Edit that site-only user (ID 22) -> enable VPC + ALL SITES ("semuanya site + VPC")!
+	_, editForm := e.do("GET", "/akun/22/ubah", nil, hx)
 	if strings.Contains(editForm, `name="allow_vpc" value="on" checked`) {
 		t.Errorf("site-only user edit form must NOT pre-check allow_vpc")
 	}
-	res, _ = e.do("PUT", "/akun/21", url.Values{
+	res, _ = e.do("PUT", "/akun/22", url.Values{
 		"username": {"field-jkt"},
+		"access_mode": {"direct"},
 		"allow_vpc_present": {"1"}, "vpc_cidr": {"10.10.7.0/24"}, "allow_vpc": {"0", "on"},
 		"allow_all_sites_present": {"1"}, "allow_all_sites": {"0", "on"},
 		"allowed_cidrs": {""}, "allowed_sites_present": {"1"},
@@ -399,9 +427,9 @@ func TestWizardGuidedInlinePKIForS2SAndC2S(t *testing.T) {
 		}
 	}
 
-	// 3. C2S Create Wizard renders 4 steps + inline PKI mode + C2S Group (No Group / Assign C2S Group) even with 0 groups
+	// 3. C2S Create Wizard renders 4 steps + inline PKI mode + Access Mode (Select Access Target vs Access Target by C2S Group) even with 0 groups
 	_, uForm := e.do("GET", "/akun/baru", nil, hx)
-	for _, want := range []string{"data-wizard", "Account &amp; Auth", "Access &amp; Group", "Traffic &amp; Review", "Download", `name="cert_mode"`, "Create New Certificate Now", `name="group_mode"`, "No Group", "Assign C2S Group", "C2S Groups"} {
+	for _, want := range []string{"data-wizard", "Account &amp; Auth", "Access &amp; Group", "Traffic &amp; Review", "Download", `name="cert_mode"`, "Create New Certificate Now", `name="access_mode"`, "Select Access Target", "Access Target by C2S Group", "C2S Groups"} {
 		if !strings.Contains(uForm, want) {
 			t.Errorf("C2S wizard form missing %q", want)
 		}
@@ -433,6 +461,10 @@ func TestWizardGuidedInlinePKIForS2SAndC2S(t *testing.T) {
 	_, badS2S := e.do("POST", "/sites", url.Values{"name": {"site-bad"}, "subnets": {"not-a-cidr"}}, e.safe())
 	if !strings.Contains(badS2S, `data-initial-step="2"`) {
 		t.Errorf("S2S step 2 error did not restore step 2")
+	}
+	_, badC2SGrp := e.do("POST", "/akun", url.Values{"username": {"u-badgrp"}, "password": {"Secret-123"}, "access_mode": {"group"}}, e.safe())
+	if !strings.Contains(badC2SGrp, `data-initial-step="2"`) || !strings.Contains(badC2SGrp, "Pilih minimal satu C2S Group") {
+		t.Errorf("C2S step 2 empty group error did not restore step 2: %s", badC2SGrp)
 	}
 	_, badC2S := e.do("POST", "/akun", url.Values{"username": {"u-bad"}, "password": {"Secret-123"}, "max_sessions": {"9"}}, e.safe())
 	if !strings.Contains(badC2S, `data-initial-step="3"`) {

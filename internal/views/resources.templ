@@ -287,6 +287,9 @@ templ UserSessions(u model.User, errMsg string) {
 						for _, c := range s.Children {
 							<div class="mt-2">CHILD #{ c.ChildID } · { c.State } · in { model.Bytes(c.BytesIn) } · out { model.Bytes(c.BytesOut) }</div>
 						}
+						if len(s.Children) == 0 && (s.IKEState == "ESTABLISHED" || s.IKEState == "REKEYING") && len(s.VirtualIPs) > 0 {
+							<div class="mt-2 font-sans text-[#6C757D]">CHILD SA idle (standby — otomatis aktif saat ada traffic VPN)</div>
+						}
 					</div>
 				}
 			</div>
@@ -366,80 +369,83 @@ templ inlinePKISelector(f Form, targetType string) {
 }
 
 templ userAccessFields(f Form) {
-	<fieldset class="space-y-3 rounded-lg border border-[#DEE2E6] p-3">
-		<legend class="px-1 text-sm font-semibold">Access Target</legend>
-		<div>
-			<input type="hidden" name="allow_vpc_present" value="1"/>
-			<input type="hidden" name="vpc_cidr" value={ f.VPCDisplay() }/>
-			<input type="hidden" name="allow_vpc" value="0"/>
-			<label class="flex items-center gap-2 text-sm font-semibold">
-				<input type="checkbox" name="allow_vpc" value="on" checked?={ f.V("allow_vpc") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
-				<span>VPC / LAN Gateway (<span class="font-mono text-xs text-[#2F6BC4]">{ f.VPCDisplay() }</span>)</span>
-			</label>
-		</div>
-		<div>
-			<input type="hidden" name="allow_all_sites_present" value="1"/>
-			<input type="hidden" name="allow_all_sites" value="0"/>
-			<label class="flex items-center gap-2 text-sm font-semibold">
-				<input type="checkbox" name="allow_all_sites" value="on" checked?={ f.V("allow_all_sites") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
-				<span>All S2S Sites</span>
-				<span class="text-xs font-normal text-[#6C757D]">(auto-include site baru)</span>
-			</label>
-		</div>
-		<div class="border-t border-[#DEE2E6] pt-4">
-			<div class="text-xs font-semibold text-[#495057]">Specific S2S Sites</div>
-			<input type="hidden" name="allowed_sites_present" value="1"/>
-			if len(f.Sites) == 0 {
-				<p class="mt-1 text-xs text-[#6C757D]">Belum ada Site S2S terdaftar. Client terhubung ke VPC gateway.</p>
-			} else {
-				<div class="mt-2 space-y-2">
-					for _, st := range f.Sites {
-						<label class="flex flex-wrap items-center gap-2 text-sm">
-							<input type="checkbox" name="allowed_sites" value={ itoa(st.ID) } data-label={ st.Name } checked?={ f.Checked("allowed_sites", st.ID) } class="h-4 w-4 accent-[#2F6BC4]"/>
-							<span class="font-semibold">{ st.Name }</span>
-							<span class="font-mono text-xs text-[#6C757D]">({ model.Join(st.EffectiveSubnetList()) })</span>
-							@Badge(st.OnlineLabel())
-						</label>
-					}
-				</div>
-			}
-		</div>
-		<label class="block text-sm font-semibold">
-			Additional CIDRs
-			<textarea name="allowed_cidrs" rows="2" placeholder="10.10.7.0/24" class={ inputClass(f.E("allowed_cidrs")) + " font-mono" }>{ f.V("allowed_cidrs") }</textarea>
-			if f.E("allowed_cidrs") != "" {
-				<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("allowed_cidrs") }</span>
-			}
-		</label>
-	</fieldset>
-	<fieldset class="space-y-3 rounded-lg border border-[#DEE2E6] p-3">
-		<legend class="px-1 text-sm font-semibold">C2S Group</legend>
+	<fieldset class="space-y-4 rounded-lg border border-[#DEE2E6] p-3">
+		<legend class="px-1 text-sm font-semibold">Access &amp; Group</legend>
+		<input type="hidden" name="allow_vpc_present" value="1"/>
+		<input type="hidden" name="vpc_cidr" value={ f.VPCDisplay() }/>
+		<input type="hidden" name="allow_all_sites_present" value="1"/>
+		<input type="hidden" name="allowed_sites_present" value="1"/>
 		<input type="hidden" name="groups_present" value="1"/>
 		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
 			<label class="radio-card text-xs">
-				<input type="radio" name="group_mode" value="none" checked?={ f.GroupMode() == "none" } class="mt-1 h-4 w-4 accent-[#2F6BC4]"/>
+				<input type="radio" name="access_mode" value="direct" checked?={ f.AccessMode() == "direct" } class="mt-1 h-4 w-4 accent-[#2F6BC4]"/>
 				<span>
-					<strong class="block text-sm text-[#212529]">No Group</strong>
-					<span class="text-[#6C757D]">Direct access (tanpa group).</span>
+					<strong class="block text-sm text-[#212529]">Select Access Target</strong>
+					<span class="text-[#6C757D]">VPC, S2S Sites, atau Additional CIDRs.</span>
 				</span>
 			</label>
 			<label class="radio-card text-xs">
-				<input type="radio" name="group_mode" value="select" checked?={ f.GroupMode() == "select" } class="mt-1 h-4 w-4 accent-[#2F6BC4]"/>
+				<input type="radio" name="access_mode" value="group" checked?={ f.AccessMode() == "group" } class="mt-1 h-4 w-4 accent-[#2F6BC4]"/>
 				<span>
-					<strong class="block text-sm text-[#212529]">Assign C2S Group</strong>
-					<span class="text-[#6C757D]">Pilih dari menu C2S Groups.</span>
+					<strong class="block text-sm text-[#212529]">Access Target by C2S Group</strong>
+					<span class="text-[#6C757D]">Ikuti Allowed CIDRs &amp; Sites dari C2S Group.</span>
 				</span>
 			</label>
 		</div>
-		<div data-show-group-mode="select" hidden?={ f.GroupMode() != "select" } class="rounded-md border border-[#DEE2E6] bg-[#F8F9FA] p-3">
+		<div data-show-access-mode="direct" hidden?={ f.AccessMode() != "direct" } class="space-y-3 border-t border-[#DEE2E6] pt-4">
+			<div>
+				<input type="hidden" name="allow_vpc" value="0"/>
+				<label class="flex items-center gap-2 text-sm font-semibold">
+					<input type="checkbox" name="allow_vpc" value="on" checked?={ f.V("allow_vpc") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
+					<span>VPC / LAN Gateway (<span class="font-mono text-xs text-[#2F6BC4]">{ f.VPCDisplay() }</span>)</span>
+				</label>
+			</div>
+			<div>
+				<input type="hidden" name="allow_all_sites" value="0"/>
+				<label class="flex items-center gap-2 text-sm font-semibold">
+					<input type="checkbox" name="allow_all_sites" value="on" checked?={ f.V("allow_all_sites") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
+					<span>All S2S Sites</span>
+					<span class="text-xs font-normal text-[#6C757D]">(auto-include site baru)</span>
+				</label>
+			</div>
+			<div class="border-t border-[#DEE2E6] pt-4">
+				<div class="text-xs font-semibold text-[#495057]">Specific S2S Sites</div>
+				if len(f.Sites) == 0 {
+					<p class="mt-1 text-xs text-[#6C757D]">Belum ada Site S2S terdaftar. Client terhubung ke VPC gateway.</p>
+				} else {
+					<div class="mt-2 space-y-2">
+						for _, st := range f.Sites {
+							<label class="flex flex-wrap items-center gap-2 text-sm">
+								<input type="checkbox" name="allowed_sites" value={ itoa(st.ID) } data-label={ st.Name } checked?={ f.Checked("allowed_sites", st.ID) } class="h-4 w-4 accent-[#2F6BC4]"/>
+								<span class="font-semibold">{ st.Name }</span>
+								<span class="font-mono text-xs text-[#6C757D]">({ model.Join(st.EffectiveSubnetList()) })</span>
+								@Badge(st.OnlineLabel())
+							</label>
+						}
+					</div>
+				}
+			</div>
+			<label class="block text-sm font-semibold">
+				Additional CIDRs
+				<textarea name="allowed_cidrs" rows="2" placeholder="10.10.7.0/24" class={ inputClass(f.E("allowed_cidrs")) + " font-mono" }>{ f.V("allowed_cidrs") }</textarea>
+				if f.E("allowed_cidrs") != "" {
+					<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("allowed_cidrs") }</span>
+				}
+			</label>
+		</div>
+		<div data-show-access-mode="group" hidden?={ f.AccessMode() != "group" } class="space-y-3 border-t border-[#DEE2E6] pt-4">
+			<div class="text-xs font-semibold text-[#495057]">Select C2S Group</div>
 			if len(f.Groups) == 0 {
-				<p class="text-xs text-[#6C757D]">Belum ada group. Buat atau edit group di menu <strong>C2S Groups</strong>.</p>
+				<p class="text-xs text-[#6C757D]">Belum ada group. Buat group di menu <strong>C2S Groups</strong>.</p>
 			} else {
 				<div class="space-y-2">
 					for _, g := range f.Groups {
 						<label class="flex flex-wrap items-center gap-2 text-sm">
 							<input type="checkbox" name="groups" value={ itoa(g.ID) } data-label={ g.Name } checked?={ f.Checked("groups", g.ID) } class="h-4 w-4 accent-[#2F6BC4]"/>
 							<span class="font-semibold">{ g.Name }</span>
+							for _, sn := range namesFromIDs(g.AllowedSites, f.SiteNameMap()) {
+								<span class="rounded bg-[#E8EEF9] px-2 py-0.5 text-xs font-semibold text-[#2F6BC4]">Site: { sn }</span>
+							}
 							if len(g.AllowedCIDRs) > 0 {
 								<span class="font-mono text-xs text-[#6C757D]">({ model.Join(g.AllowedCIDRs) })</span>
 							}
@@ -502,7 +508,7 @@ templ UserForm(f Form) {
 						<div class="mb-2 text-sm font-semibold text-[#212529]">Summary</div>
 						<div><strong>Username:</strong> <span class="font-mono" data-summary-field="username">—</span></div>
 						<div><strong>Auth:</strong> <span data-summary-field="auth">—</span></div>
-						<div><strong>C2S Group:</strong> <span data-summary-field="group">—</span></div>
+						<div><strong>Access Mode:</strong> <span data-summary-field="access_mode">—</span></div>
 						<div><strong>Access Target:</strong> <span data-summary-field="targets">—</span></div>
 						<div><strong>Traffic &amp; Limit:</strong> <span data-summary-field="mode">—</span></div>
 					</div>

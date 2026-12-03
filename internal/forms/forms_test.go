@@ -322,7 +322,24 @@ func TestUserV2SiteOnlyAndCombo(t *testing.T) {
 	if _, errs := User(vNone, false); errs["allowed_cidrs"] == "" {
 		t.Fatalf("expected error when no destination selected")
 	}
-	// 5. group_mode=none clears groups even if stale group IDs were posted; group_mode=select preserves chosen groups
+	// 5. access_mode=direct clears groups even if stale group IDs were posted
+	vDirect := vals("username", "u1", "access_mode", "direct", "allow_vpc_present", "1", "allow_vpc", "0", "allow_vpc", "on", "groups_present", "1", "groups", "30")
+	body, errs = User(vDirect, false)
+	if len(errs) != 0 || body["allow_vpc"] != true || !reflect.DeepEqual(body["groups"], []int{}) {
+		t.Fatalf("access_mode=direct must clear groups: %v %#v", errs, body)
+	}
+	// 6. access_mode=group clears direct VPC/sites/CIDRs and requires >= 1 group
+	vByGrp := vals("username", "u1", "access_mode", "group", "allow_vpc_present", "1", "allow_vpc", "0", "allow_vpc", "on", "allow_all_sites_present", "1", "allow_all_sites", "0", "allow_all_sites", "on", "allowed_sites_present", "1", "allowed_sites", "10", "allowed_cidrs", "10.99.0.0/24", "groups_present", "1", "groups", "30")
+	body, errs = User(vByGrp, false)
+	if len(errs) != 0 || body["allow_vpc"] != false || body["allow_all_sites"] != false || !reflect.DeepEqual(body["allowed_sites"], []int{}) || !reflect.DeepEqual(body["allowed_cidrs"], []string{}) || !reflect.DeepEqual(body["groups"], []int{30}) {
+		t.Fatalf("access_mode=group must clear direct targets and keep groups: %v %#v", errs, body)
+	}
+	// 7. access_mode=group without any checked group fails on groups field
+	vByGrpEmpty := vals("username", "u1", "access_mode", "group", "allow_vpc_present", "1", "allow_vpc", "0", "allow_vpc", "on", "groups_present", "1")
+	if _, errs := User(vByGrpEmpty, false); errs["groups"] == "" {
+		t.Fatalf("access_mode=group with no groups must fail on groups: %v", errs)
+	}
+	// 8. Backward compatibility: group_mode=none clears groups; group_mode=select keeps groups
 	vNoGrp := vals("username", "u1", "allow_vpc_present", "1", "allow_vpc", "0", "allow_vpc", "on", "group_mode", "none", "groups_present", "1", "groups", "30")
 	body, errs = User(vNoGrp, false)
 	if len(errs) != 0 || !reflect.DeepEqual(body["groups"], []int{}) {

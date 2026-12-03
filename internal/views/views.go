@@ -220,15 +220,23 @@ func (f Form) Checked(field string, id int) bool {
 func (f Form) HasSelected(field string) bool {
 	return f.SelectedIDs != nil && len(f.SelectedIDs[field]) > 0
 }
-func (f Form) GroupMode() string {
-	switch f.V("group_mode") {
-	case "select", "none":
-		return f.V("group_mode")
+func (f Form) AccessMode() string {
+	switch f.V("access_mode") {
+	case "direct", "group":
+		return f.V("access_mode")
 	}
-	if f.HasSelected("groups") {
-		return "select"
+	hasDirect := f.V("allow_vpc") == "on" || f.V("allow_all_sites") == "on" || f.HasSelected("allowed_sites") || strings.TrimSpace(f.V("allowed_cidrs")) != ""
+	if f.HasSelected("groups") && !hasDirect {
+		return "group"
 	}
-	return "none"
+	return "direct"
+}
+func (f Form) SiteNameMap() map[int]string {
+	m := make(map[int]string, len(f.Sites))
+	for _, st := range f.Sites {
+		m[st.ID] = st.Name
+	}
+	return m
 }
 func (f Form) OtherSites() []model.MultiSite {
 	out := []model.MultiSite{}

@@ -808,3 +808,39 @@ func TestFullModeFormRoundTrip(t *testing.T) {
 		t.Fatal("edit mode lost")
 	}
 }
+
+func TestRev9ProfileP12ModalAndQueryPassphraseRejected(t *testing.T) {
+	e := setup(t)
+	e.login()
+	// 1. Proxy and download handlers reject passphrase in URL query string with 422 (NEW-07 / NEW-P-05)
+	for _, u := range []string{
+		"/api/pki/certs/1/bundle?format=p12&passphrase=Secret1234",
+		"/api/users/3/profile?format=mobileconfig&p12_passphrase=Secret1234",
+		"/unduh/akun/3/apple.mobileconfig?p12_passphrase=Secret1234",
+		"/unduh/pki/certs/1/bundle.p12?passphrase=Secret1234",
+	} {
+		res, _ := e.do("GET", u, nil, nil)
+		if res.StatusCode != 422 {
+			t.Errorf("query passphrase on %s must return 422, got %d", u, res.StatusCode)
+		}
+	}
+	// 2. Cert-based user configure modal routes .mobileconfig and .sswan to passphrase modal (NEW-06 / NEW-P-04)
+	e.api.users = append(e.api.users, map[string]any{
+		"id": 99.0, "username": "tls-alice", "auth_method": "eap-tls", "enabled": true,
+		"allowed_cidrs": []any{"10.10.7.0/24"}, "traffic_mode": "split", "max_sessions": 3.0,
+	})
+	_, cfg := e.do("GET", "/akun/99/configure", nil, map[string]string{"HX-Request": "true"})
+	if !strings.Contains(cfg, "/akun/99/profile-p12-modal?format=mobileconfig") || !strings.Contains(cfg, "/akun/99/profile-p12-modal?format=sswan") {
+		t.Fatalf("cert user configure modal missing passphrase modal links: %s", cfg)
+	}
+	// 3. Passphrase modal renders POST form with CSRF token (never GET query)
+	res, modal := e.do("GET", "/akun/99/profile-p12-modal?format=mobileconfig", nil, map[string]string{"HX-Request": "true"})
+	if res.StatusCode != 200 || !strings.Contains(modal, `method="post"`) || !strings.Contains(modal, `action="/unduh/akun/99/apple.mobileconfig"`) || !strings.Contains(modal, `name="csrf_token"`) {
+		t.Fatalf("profile-p12-modal: %d %s", res.StatusCode, modal)
+	}
+	// 4. Short passphrase rejected with 422 on POST download
+	res, _ = e.do("POST", "/unduh/akun/99/apple.mobileconfig", url.Values{"passphrase": {"short"}}, e.safe())
+	if res.StatusCode != 422 {
+		t.Fatalf("short passphrase POST must return 422, got %d", res.StatusCode)
+	}
+}

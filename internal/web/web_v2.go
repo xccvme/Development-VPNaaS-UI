@@ -32,8 +32,9 @@ func (s *Server) routesV2() {
 	s.mux.HandleFunc("POST /sites/{id}/disconnect", s.mutating(s.multiSiteAction("disconnect")))
 	s.mux.HandleFunc("GET /unduh/sites/{id}/{vendor}", s.authed(s.downloadMultiSiteConfig))
 
-	// C2S configure modal, credentials vault, manual .conf & explicit session disconnect
+	// C2S configure modal, credentials vault, passphrase modal, manual .conf & explicit session disconnect
 	s.mux.HandleFunc("GET /akun/{id}/configure", s.authed(s.userConfigure))
+	s.mux.HandleFunc("GET /akun/{id}/profile-p12-modal", s.authed(s.userProfileP12Modal))
 	s.mux.HandleFunc("GET /akun/{id}/vault", s.authed(s.userVault))
 	s.mux.HandleFunc("GET /unduh/akun/{id}/manual.conf", s.authed(s.downloadUserFormat("manual", "text/plain; charset=utf-8", "VPNaaS-Client-", ".conf")))
 	s.mux.HandleFunc("POST /akun/{id}/disconnect", s.mutating(s.disconnectUserAll))
@@ -664,6 +665,10 @@ func (s *Server) downloadUserFormat(format, ctype, prefix, ext string) handler {
 			jsonError(w, http.StatusNotFound, "Akun tidak dikenal")
 			return
 		}
+		if q := r.URL.Query(); q.Get("passphrase") != "" || q.Get("p12_passphrase") != "" {
+			jsonError(w, http.StatusUnprocessableEntity, "Passphrase PKCS#12 tidak boleh dikirim lewat query string URL; gunakan header X-P12-Passphrase atau body POST")
+			return
+		}
 		ctx, cancel := s.ctx(r)
 		defer cancel()
 		extra := map[string]string{}
@@ -686,6 +691,97 @@ func (s *Server) downloadUserFormat(format, ctype, prefix, ext string) handler {
 		}
 		if p12Out := res.Header.Get("X-P12-Passphrase"); p12Out != "" {
 			w.Header().Set("X-P12-Passphrase", p12Out)
+		}
+		w.Header().Set("Content-Type", ctype)
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write(res.Body)
+	}
+}
+
+func (s *Server) userProfileP12Modal(w http.ResponseWriter, r *http.Request, sess auth.Session) {
+	id, ok := pathID(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	fmtKey := strings.TrimSpace(r.URL.Query().Get("format"))
+	var actionURL, label string
+	switch fmtKey {
+	case "mobileconfig":
+		actionURL = "/unduh/akun/" + strconv.Itoa(id) + "/apple.mobileconfig"
+		label = "iOS / macOS (.mobileconfig)"
+	case "sswan":
+		actionURL = "/unduh/akun/" + strconv.Itoa(id) + "/android.sswan"
+		label = "Android / strongSwan (.sswan)"
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	var users []model.User
+	var certs []model.CertRecord
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); _, _ = s.up.JSON(ctx, "GET", "users", nil, &users) }()
+	go func() { defer wg.Done(); _, _ = s.up.JSON(ctx, "GET", "pki/certs", nil, &certs) }()
+	wg.Wait()
+	username := "user-" + strconv.Itoa(id)
+	errMsg := ""
+	certByID := map[int]model.CertRecord{}
+	for _, c := range certs {
+		certByID[c.ID] = c
+	}
+	for _, u := range users {
+		if u.ID == id {
+			username = u.Username
+			if u.CertID != nil {
+				if c, ok := certByID[*u.CertID]; ok && c.Revoked {
+					errMsg = "Sertifikat akun ini sudah dicabut (revoked) dan profil PKCS#12 tidak dapat diunduh"
+				}
+			}
+			break
+		}
+	}
+	render(w, r, views.UserProfileP12Modal(username, label, actionURL, sess.CSRF, errMsg))
+}
+
+func (s *Server) downloadUserFormatPost(format, ctype, prefix, ext string) handler {
+	return func(w http.ResponseWriter, r *http.Request, _ auth.Session) {
+		id, ok := pathID(r)
+		if !ok {
+			jsonError(w, http.StatusNotFound, "Akun tidak dikenal")
+			return
+		}
+		passphrase := strings.TrimSpace(r.PostFormValue("passphrase"))
+		if len(passphrase) < 8 || len(passphrase) > 128 {
+			jsonError(w, http.StatusUnprocessableEntity, "Passphrase PKCS#12 wajib diisi (minimal 8 karakter)")
+			return
+		}
+		ctx, cancel := s.ctx(r)
+		defer cancel()
+		payload, _ := json.Marshal(map[string]string{"format": format})
+		res, err := s.up.DoWithHeaders(
+			ctx,
+			"POST",
+			"users/"+strconv.Itoa(id)+"/profile",
+			"",
+			payload,
+			"application/json",
+			map[string]string{"X-P12-Passphrase": passphrase},
+		)
+		if err != nil {
+			jsonError(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		if !res.OK() {
+			jsonError(w, res.Status, res.Detail())
+			return
+		}
+		if cd := res.Header.Get("Content-Disposition"); cd != "" {
+			w.Header().Set("Content-Disposition", cd)
+		} else {
+			w.Header().Set("Content-Disposition", `attachment; filename="`+prefix+strconv.Itoa(id)+ext+`"`)
 		}
 		w.Header().Set("Content-Type", ctype)
 		w.Header().Set("Cache-Control", "no-store")
@@ -1133,6 +1229,10 @@ func (s *Server) downloadCertBundle(format, ctype, ext string) handler {
 			jsonError(w, http.StatusNotFound, "Sertifikat tidak dikenal")
 			return
 		}
+		if q := r.URL.Query(); q.Get("passphrase") != "" || q.Get("p12_passphrase") != "" {
+			jsonError(w, http.StatusUnprocessableEntity, "Passphrase PKCS#12 tidak boleh dikirim lewat query string URL; gunakan header X-P12-Passphrase atau body POST")
+			return
+		}
 		ctx, cancel := s.ctx(r)
 		defer cancel()
 		extra := map[string]string{}
@@ -1246,6 +1346,14 @@ func (s *Server) runDiagnostics(w http.ResponseWriter, r *http.Request, _ auth.S
 	}
 	if sid, err := strconv.Atoi(strings.TrimSpace(r.PostForm.Get("source_site_id"))); err == nil && sid > 0 {
 		body["source_site_id"] = sid
+	}
+	if proto := strings.TrimSpace(r.PostForm.Get("protocol")); proto == "tcp" || proto == "udp" || proto == "icmp" || proto == "all" {
+		body["protocol"] = proto
+	}
+	if portStr := strings.TrimSpace(r.PostForm.Get("port")); portStr != "" {
+		if port, err := strconv.Atoi(portStr); err == nil && port >= 1 && port <= 65535 {
+			body["port"] = port
+		}
 	}
 	ctx, cancel := s.ctx(r)
 	defer cancel()

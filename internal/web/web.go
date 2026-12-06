@@ -133,7 +133,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /unduh/akun/{id}/profil.json", s.authed(s.downloadProfile))
 	s.mux.HandleFunc("GET /unduh/akun/{id}/windows.ps1", s.authed(s.downloadWindows))
 	s.mux.HandleFunc("GET /unduh/akun/{id}/apple.mobileconfig", s.authed(s.downloadUserFormat("mobileconfig", "application/x-apple-aspen-config", "VPNaaS-", ".mobileconfig")))
+	s.mux.HandleFunc("POST /unduh/akun/{id}/apple.mobileconfig", s.mutating(s.downloadUserFormatPost("mobileconfig", "application/x-apple-aspen-config", "VPNaaS-", ".mobileconfig")))
 	s.mux.HandleFunc("GET /unduh/akun/{id}/android.sswan", s.authed(s.downloadUserFormat("sswan", "application/vnd.strongswan.profile+json", "VPNaaS-", ".sswan")))
+	s.mux.HandleFunc("POST /unduh/akun/{id}/android.sswan", s.mutating(s.downloadUserFormatPost("sswan", "application/vnd.strongswan.profile+json", "VPNaaS-", ".sswan")))
 	s.mux.HandleFunc("GET /downloads/users/{id}/windows.ps1", s.authed(s.downloadWindows)) // legacy URL
 
 	s.routesV2()
@@ -987,7 +989,9 @@ func (s *Server) downloadWindows(w http.ResponseWriter, r *http.Request, _ auth.
 		jsonError(w, http.StatusBadGateway, "Profil VPN tidak dapat menghasilkan setup Windows yang aman")
 		return
 	}
-	if authMethod, _ := p["auth_method"].(string); authMethod == "pubkey" || authMethod == "eap-tls" {
+	authMethod, _ := p["auth_method"].(string)
+	cryptoProf, _ := p["crypto_profile"].(string)
+	if authMethod == "pubkey" || authMethod == "eap-tls" || (cryptoProf != "" && cryptoProf != "compat") {
 		id, _ := pathID(r)
 		ctx, cancel := s.ctx(r)
 		defer cancel()
@@ -1052,6 +1056,10 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 				jsonError(w, http.StatusForbidden, "Token CSRF tidak valid")
 				return
 			}
+		}
+		if q := r.URL.Query(); q.Get("passphrase") != "" || q.Get("p12_passphrase") != "" {
+			jsonError(w, http.StatusUnprocessableEntity, "Passphrase PKCS#12 tidak boleh dikirim lewat query string URL; gunakan header X-P12-Passphrase atau body POST")
+			return
 		}
 		body, err := io.ReadAll(r.Body)
 		if err != nil {

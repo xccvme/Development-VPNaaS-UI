@@ -5,7 +5,7 @@ import "vpnaas/ui-goth/internal/model"
 // ---------- Site-to-Site S2S (/sites) ----------
 
 templ SitesPage(t SiteTable) {
-	@PageHeader("Site-to-Site (S2S)", "Kelola tunnel IPsec/IKEv2 (FIPS) dan peering antar-site.", PrimaryButton("Add Site", "/sites/baru"))
+	@PageHeader("Site-to-Site (S2S)", "Kelola tunnel IPsec/IKEv2 dan peering antar-site.", PrimaryButton("Add Site", "/sites/baru"))
 	@VPNTabs("sites")
 	<details class="mb-4 rounded-lg border border-[#DEE2E6] bg-[#F8F9FA] px-4 py-2 text-sm text-[#495057]" data-s2s-info>
 		<summary class="cursor-pointer select-none font-semibold text-[#2F6BC4]">Quick Guide: Site-A → Site-N &amp; NAT</summary>
@@ -162,7 +162,7 @@ templ siteNetworkFields(f Form) {
 
 templ siteCryptoFields(f Form) {
 	<fieldset class="space-y-3 rounded-lg border border-[#DEE2E6] p-3">
-		<legend class="px-1 text-sm font-semibold">IKEv2 Crypto &amp; Timers (FIPS)</legend>
+		<legend class="px-1 text-sm font-semibold">IKEv2 Crypto &amp; Timers (NIST/FIPS Presets)</legend>
 		<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
 			<label class="block text-xs font-semibold text-[#495057]">
 				IKE Proposals (Phase 1)
@@ -363,7 +363,7 @@ templ SiteDownloadModal(d SiteDownloadData) {
 					<label class="block text-sm font-semibold text-[#212529]">
 						IKE Version
 						<select data-dl-ike class={ inputClass("") }>
-							<option value="ikev2" selected>IKEv2 (FIPS)</option>
+							<option value="ikev2" selected>IKEv2 (NIST-approved presets)</option>
 						</select>
 					</label>
 					<p class="rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]" data-dl-hint>
@@ -405,7 +405,7 @@ templ SiteConfigureModal(d SiteConfigureData) {
 						<span class="font-semibold">{ d.Site.Name }</span>
 						@Badge(d.Site.OnlineLabel())
 						@Badge(d.Site.AuthLabel())
-						@Badge("FIPS IKEv2")
+						@Badge("IKEv2")
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
 						<button type="button" hx-get={ idURL("/sites", d.Site.ID, "/download") } hx-target="#modal" class="rounded-full border border-[#1A73E8] px-4 py-2 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Download Configuration</button>
@@ -971,13 +971,22 @@ templ StatusV2Page(d StatusViewData) {
 							}
 						</select>
 					</div>
-					<div class="flex items-center gap-3">
+					<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
 						<select name="source_site_id" class={ inputClass("") }>
 							<option value="">Or Source Site S2S…</option>
 							for _, s := range d.Sites {
 								<option value={ itoa(s.ID) }>Site: { s.Name }</option>
 							}
 						</select>
+						<select name="protocol" class={ inputClass("") }>
+							<option value="all" selected>Proto: all</option>
+							<option value="tcp">TCP</option>
+							<option value="udp">UDP</option>
+							<option value="icmp">ICMP</option>
+						</select>
+						<input type="text" name="port" placeholder="Port (opsional, mis. 2026)" class={ inputClass("") }/>
+					</div>
+					<div class="flex justify-end">
 						<button type="submit" class="shrink-0 rounded-full bg-[#2F6BC4] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2559A8]">Check Path</button>
 					</div>
 				</form>

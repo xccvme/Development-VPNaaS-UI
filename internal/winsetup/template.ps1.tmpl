@@ -32,11 +32,9 @@ try {
     Write-Host "Trusting VPN CA: $($cert.Subject) / SHA256 $sha256"
     if ((Read-Host 'Import this CA into LocalMachine Root? Type YES') -cne 'YES') { throw 'CA import cancelled.' }
     Import-Certificate -FilePath $caFile -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-    $thumbprint = $sha256
 } finally {
     Remove-Item -LiteralPath $caFile -ErrorAction SilentlyContinue
 }
-$escapedIdentity = [System.Security.SecurityElement]::Escape($serverIdentity)
 [xml]$eap = @"
 <EapHostConfig xmlns="http://www.microsoft.com/provisioning/EapHostConfig">
   <EapMethod><Type xmlns="http://www.microsoft.com/provisioning/EapCommon">26</Type><VendorId xmlns="http://www.microsoft.com/provisioning/EapCommon">0</VendorId><VendorType xmlns="http://www.microsoft.com/provisioning/EapCommon">0</VendorType><AuthorId xmlns="http://www.microsoft.com/provisioning/EapCommon">0</AuthorId></EapMethod>

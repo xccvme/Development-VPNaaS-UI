@@ -5,6 +5,7 @@ package auth
 
 import (
 	"crypto/hmac"
+	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -30,40 +31,10 @@ const (
 	adminUser          = "admin"
 	pbkdf2DefaultIters = 600000
 	pbkdf2MinIters     = 100000
+	maxLoginLimiterIPs = 4096
 )
 
-// pbkdf2SHA256 derives a key using RFC 2898 PBKDF2 with HMAC-SHA256 (stdlib only).
-func pbkdf2SHA256(password, salt []byte, iter, keyLen int) []byte {
-	hashLen := sha256.Size
-	numBlocks := (keyLen + hashLen - 1) / hashLen
-	dk := make([]byte, 0, numBlocks*hashLen)
-	u := make([]byte, hashLen)
-	t := make([]byte, hashLen)
-	for block := 1; block <= numBlocks; block++ {
-		mac := hmac.New(sha256.New, password)
-		mac.Write(salt)
-		var be [4]byte
-		be[0] = byte(block >> 24)
-		be[1] = byte(block >> 16)
-		be[2] = byte(block >> 8)
-		be[3] = byte(block)
-		mac.Write(be[:])
-		u = mac.Sum(u[:0])
-		copy(t, u)
-		for i := 2; i <= iter; i++ {
-			mac.Reset()
-			mac.Write(u)
-			u = mac.Sum(u[:0])
-			for j := range t {
-				t[j] ^= u[j]
-			}
-		}
-		dk = append(dk, t...)
-	}
-	return dk[:keyLen]
-}
-
-// HashPassword produces an ADMIN_PASSWORD_HASH string:
+// HashPassword produces an ADMIN_PASSWORD_HASH string using Go stdlib crypto/pbkdf2:
 // pbkdf2_sha256$<iterations>$<salt_b64>$<dk_b64>
 func HashPassword(pass string) (string, error) {
 	if len(pass) < 8 {
@@ -73,7 +44,10 @@ func HashPassword(pass string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	dk := pbkdf2SHA256([]byte(pass), salt, pbkdf2DefaultIters, 32)
+	dk, err := pbkdf2.Key(sha256.New, pass, salt, pbkdf2DefaultIters, 32)
+	if err != nil {
+		return "", err
+	}
 	return fmt.Sprintf("pbkdf2_sha256$%d$%s$%s",
 		pbkdf2DefaultIters,
 		base64.RawStdEncoding.EncodeToString(salt),
@@ -99,7 +73,10 @@ func VerifyPasswordHash(pass, encoded string) bool {
 	if err != nil || len(want) < 16 {
 		return false
 	}
-	got := pbkdf2SHA256([]byte(pass), salt, iters, len(want))
+	got, err := pbkdf2.Key(sha256.New, pass, salt, iters, len(want))
+	if err != nil {
+		return false
+	}
 	return subtle.ConstantTimeCompare(got, want) == 1
 }
 
@@ -197,6 +174,29 @@ func (l *LoginLimiter) RecordFailure(ip string) {
 	defer l.mu.Unlock()
 	now := l.now()
 	kept := l.pruneLocked(ip, now)
+	if _, exists := l.fails[ip]; !exists && len(l.fails) >= maxLoginLimiterIPs {
+		for k := range l.fails {
+			l.pruneLocked(k, now)
+		}
+		for len(l.fails) >= maxLoginLimiterIPs {
+			var oldestKey string
+			var oldestTime time.Time
+			for k, list := range l.fails {
+				last := time.Time{}
+				if len(list) > 0 {
+					last = list[len(list)-1]
+				}
+				if oldestKey == "" || last.Before(oldestTime) {
+					oldestKey = k
+					oldestTime = last
+				}
+			}
+			if oldestKey == "" {
+				break
+			}
+			delete(l.fails, oldestKey)
+		}
+	}
 	l.fails[ip] = append(kept, now)
 }
 

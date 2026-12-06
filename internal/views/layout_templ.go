@@ -359,7 +359,7 @@ func Layout(p Page, content templ.Component) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</nav><div class=\"px-6 py-4 text-xs text-white/60\">FIPS · IPsec/IKEv2 · strongSwan</div></aside><div id=\"backdrop\" class=\"fixed inset-0 z-30 hidden bg-black/30 lg:hidden\" data-sidebar-close></div><div class=\"lg:pl-[260px]\"><header class=\"sticky top-0 z-20 flex h-[70px] items-center justify-between bg-white px-4 shadow-[0_2px_8px_rgba(33,37,41,0.08)] sm:px-8\"><button type=\"button\" class=\"rounded-md p-2 text-[#2F6BC4] hover:bg-[#F1F3F5] lg:hidden\" data-sidebar-toggle aria-label=\"Buka menu\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</nav><div class=\"px-6 py-4 text-xs text-white/60\">IPsec/IKEv2 · strongSwan</div></aside><div id=\"backdrop\" class=\"fixed inset-0 z-30 hidden bg-black/30 lg:hidden\" data-sidebar-close></div><div class=\"lg:pl-[260px]\"><header class=\"sticky top-0 z-20 flex h-[70px] items-center justify-between bg-white px-4 shadow-[0_2px_8px_rgba(33,37,41,0.08)] sm:px-8\"><button type=\"button\" class=\"rounded-md p-2 text-[#2F6BC4] hover:bg-[#F1F3F5] lg:hidden\" data-sidebar-toggle aria-label=\"Buka menu\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -367,7 +367,7 @@ func Layout(p Page, content templ.Component) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "</button><div class=\"hidden text-sm text-[#6C757D] lg:block\">Enterprise VPN as a Service · IPsec/IKEv2 (FIPS)</div><div class=\"flex items-center gap-3\"><span class=\"hidden items-center gap-2 text-sm text-[#495057] sm:flex\"><span class=\"grid h-8 w-8 place-items-center rounded-full bg-[#E8EEF9] font-semibold text-[#2F6BC4]\">A</span> admin</span><form method=\"post\" action=\"/logout\"><input type=\"hidden\" name=\"csrf_token\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "</button><div class=\"hidden text-sm text-[#6C757D] lg:block\">Enterprise VPN as a Service · IPsec/IKEv2</div><div class=\"flex items-center gap-3\"><span class=\"hidden items-center gap-2 text-sm text-[#495057] sm:flex\"><span class=\"grid h-8 w-8 place-items-center rounded-full bg-[#E8EEF9] font-semibold text-[#2F6BC4]\">A</span> admin</span><form method=\"post\" action=\"/logout\"><input type=\"hidden\" name=\"csrf_token\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

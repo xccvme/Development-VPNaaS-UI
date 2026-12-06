@@ -1,6 +1,6 @@
 # VPNaaS Enterprise Dev Console (UI)
 
-Console web ringan berbasis **Go + templ + HTMX + Tailwind CSS** untuk pengujian dan operasional **VPNaaS Backend REST API** (IPsec/IKEv2 FIPS). Repository ini **hanya UI** — Backend VPNaaS harus sudah terpasang dan berjalan.
+Console web ringan berbasis **Go + templ + HTMX + Tailwind CSS** untuk pengujian dan operasional **VPNaaS Backend REST API** (IPsec/IKEv2 — preset kriptografi NIST/FIPS; cek status kepatuhan runtime di `/status` dan `/api/fips-status`). Repository ini **hanya UI** — Backend VPNaaS harus sudah terpasang dan berjalan.
 
 ### Struktur Menu
 - **Dashboard** (`/ringkasan`) — ringkasan jumlah & status S2S, C2S, Static Routing, dan Telemetri Gateway.

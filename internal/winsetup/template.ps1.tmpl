@@ -28,10 +28,11 @@ $caFile = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName() +
 try {
     [IO.File]::WriteAllBytes($caFile, [Convert]::FromBase64String('__CA__'))
     $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($caFile)
-    Write-Host "Trusting VPN CA: $($cert.Subject) / SHA1 $($cert.Thumbprint)"
+    $sha256 = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($cert.RawData)).Replace('-','')
+    Write-Host "Trusting VPN CA: $($cert.Subject) / SHA256 $sha256"
     if ((Read-Host 'Import this CA into LocalMachine Root? Type YES') -cne 'YES') { throw 'CA import cancelled.' }
     Import-Certificate -FilePath $caFile -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-    $thumbprint = $cert.Thumbprint
+    $thumbprint = $sha256
 } finally {
     Remove-Item -LiteralPath $caFile -ErrorAction SilentlyContinue
 }

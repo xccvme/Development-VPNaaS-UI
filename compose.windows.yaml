@@ -12,7 +12,8 @@ services:
       API_KEY_FILE: /run/secrets/backend-api.key
       SESSION_KEY_FILE: /var/lib/vpnaas-ui/session.key
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-0}
     volumes:
       - type: bind

@@ -380,8 +380,10 @@ templ SiteDownloadModal(d SiteDownloadData) {
 						<a href="/unduh/pki/ca.crt" download class="rounded-full border border-[#CED4DA] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Root CA (.crt)</a>
 						if d.Site.CertID != nil {
 							<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/cert.crt") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Site Cert (.crt)</a>
-							<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/key.key") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Private Key (.key)</a>
-							<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/bundle.p12") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Cert + Key Bundle (.p12)</a>
+							if d.Cert == nil || !d.Cert.Revoked {
+								<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/key.key") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Private Key (.key)</a>
+								<button type="button" hx-get={ "/pki/certs/" + itoa(*d.Site.CertID) + "/p12-modal" } hx-target="#modal" data-p12-url={ "/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/bundle.p12" } class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Cert + Key Bundle (.p12)</button>
+							}
 						}
 					</div>
 				</div>
@@ -440,8 +442,10 @@ templ SiteConfigureModal(d SiteConfigureData) {
 						<a href="/unduh/pki/ca.pem" download class="rounded-full border border-[#CED4DA] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Root CA (.pem)</a>
 						if d.Site.CertID != nil {
 							<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/cert.crt") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Site Cert (.crt)</a>
-							<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/key.key") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Private Key (.key)</a>
-							<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/bundle.p12") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Cert + Key Bundle (.p12)</a>
+							if d.Cert == nil || !d.Cert.Revoked {
+								<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/key.key") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Private Key (.key)</a>
+								<button type="button" hx-get={ "/pki/certs/" + itoa(*d.Site.CertID) + "/p12-modal" } hx-target="#modal" data-p12-url={ "/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/bundle.p12" } class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Cert + Key Bundle (.p12)</button>
+							}
 						}
 					</div>
 				</div>
@@ -660,8 +664,15 @@ templ RouteForm(f Form) {
 
 // ---------- PKI & Sertifikat (/pki) ----------
 
+templ pkiActions() {
+	<div class="flex flex-wrap items-center gap-2">
+		<button type="button" hx-get="/pki/csr" hx-target="#modal" class="inline-flex items-center gap-2 rounded-full border border-[#1A73E8] px-4 py-2.5 text-sm font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Sign CSR</button>
+		@PrimaryButton("Issue Certificate", "/pki/baru")
+	</div>
+}
+
 templ PKIPage(d PKIPageData) {
-	@PageHeader("PKI & Sertifikat X.509", "Kelola Certificate Authority (CA), rotasi server cert, penerbitan client/site cert, PKCS#12, dan CRL.", PrimaryButton("Issue Certificate", "/pki/baru"))
+	@PageHeader("PKI & Sertifikat X.509", "Kelola Certificate Authority (CA), rotasi server cert, penerbitan/penandatanganan CSR client/site cert, PKCS#12, dan CRL.", pkiActions())
 	@VPNTabs("pki")
 	@PKIContent(d)
 }
@@ -731,9 +742,9 @@ templ PKIContent(d PKIPageData) {
 									<td class="px-3 py-3">
 										@rowActions("cert-menu-"+itoa(cert.ID), cert.Name) {
 											<a role="menuitem" href={ templ.URL("/unduh/pki/certs/" + itoa(cert.ID) + "/cert.crt") } download>Download Cert (.crt)</a>
-											<a role="menuitem" href={ templ.URL("/unduh/pki/certs/" + itoa(cert.ID) + "/key.key") } download>Private Key (.key)</a>
-											<a role="menuitem" href={ templ.URL("/unduh/pki/certs/" + itoa(cert.ID) + "/bundle.p12") } download>Cert + Key Bundle (.p12)</a>
 											if !cert.Revoked {
+												<a role="menuitem" href={ templ.URL("/unduh/pki/certs/" + itoa(cert.ID) + "/key.key") } download>Private Key (.key)</a>
+												<button type="button" role="menuitem" hx-get={ "/pki/certs/" + itoa(cert.ID) + "/p12-modal" } hx-target="#modal" data-p12-url={ "/unduh/pki/certs/" + itoa(cert.ID) + "/bundle.p12" }>Cert + Key Bundle (.p12)</button>
 												<button type="button" role="menuitem" class="menu-danger" hx-post={ "/pki/certs/" + itoa(cert.ID) + "/revoke" } hx-confirm="Revoke sertifikat ini sekarang? CRL akan diperbarui dan sesi aktif terkait diputus." hx-target="#pki-content" hx-swap="outerHTML">Revoke</button>
 											}
 										}
@@ -772,6 +783,63 @@ templ CertIssueForm(f Form) {
 			</div>
 			@formFooter("Issue")
 		</form>
+	}
+}
+
+templ CertCSRForm(f Form) {
+	@Modal("Sign Certificate Signing Request (CSR)") {
+		<form hx-post="/pki/csr" hx-target="#modal" class="space-y-4">
+			@ErrorBox(f.Err)
+			<p class="rounded-md bg-[#E8EEF9] px-3 py-2 text-xs text-[#2C3E87]">
+				Upload CSR yang dibuat di perangkat client/router — <strong>private key tetap di perangkat client</strong> dan tidak pernah disimpan di gateway.
+			</p>
+			@field("Certificate Name", "name", f.V("name"), "text", f.E("name"), "alice-csr / site-jkt", true)
+			@field("SAN / Identity (opsional)", "san", f.V("san"), "text", f.E("san"), "Ambil dari CSR atau override (<name>@vpnaas)", false)
+			<label class="block text-sm font-semibold">
+				Target Type
+				<select name="target_type" class={ inputClass(f.E("target_type")) }>
+					<option value="user" selected?={ f.V("target_type") != "site" }>Client C2S (clientAuth)</option>
+					<option value="site" selected?={ f.V("target_type") == "site" }>Site S2S (clientAuth + serverAuth)</option>
+				</select>
+			</label>
+			<label class="block text-sm font-semibold text-[#212529]">
+				CSR (PEM)
+				<textarea name="csr_pem" rows="6" required placeholder="-----BEGIN CERTIFICATE REQUEST-----" spellcheck="false" class={ inputClass(f.E("csr_pem")) + " font-mono text-xs" }>{ f.V("csr_pem") }</textarea>
+				if f.E("csr_pem") != "" {
+					<span class="mt-1 block text-xs font-normal text-[#B3261E]">{ f.E("csr_pem") }</span>
+				}
+			</label>
+			<div class="space-y-2 rounded-lg border border-[#DEE2E6] p-3">
+				<div class="text-sm font-semibold text-[#212529]">Validity</div>
+				<input type="hidden" name="no_expiration" value="0"/>
+				<label class="flex items-center gap-2 text-sm font-semibold">
+					<input type="checkbox" name="no_expiration" value="on" checked?={ f.V("no_expiration") == "on" } class="h-4 w-4 accent-[#2F6BC4]"/>
+					<span>No Expiration</span>
+				</label>
+				@field("Validity (days)", "validity_days", ternary(f.V("validity_days") != "", f.V("validity_days"), "365"), "text", f.E("validity_days"), "1–3650", false)
+			</div>
+			@formFooter("Sign CSR")
+		</form>
+	}
+}
+
+templ CertP12Modal(id int, certName, csrf, errMsg string) {
+	@Modal("Download PKCS#12 Bundle (.p12)") {
+		@ErrorBox(errMsg)
+		if errMsg == "" {
+			<form method="post" action={ templ.URL("/unduh/pki/certs/" + itoa(id) + "/bundle.p12") } class="space-y-4">
+				<input type="hidden" name="csrf_token" value={ csrf }/>
+				<p class="text-sm text-[#495057]">
+					Atur passphrase untuk mengenkripsi file <span class="font-mono font-semibold">{ certName }.p12</span> (AES-256 / SHA-256). Passphrase dikirim via body POST / header aman dan tidak pernah masuk URL.
+				</p>
+				@field("Passphrase PKCS#12 (min. 8 karakter)", "passphrase", "", "password", "", "Minimal 8 karakter (12 di FIPS mode)", true)
+				@formFooter("Download .p12")
+			</form>
+		} else {
+			<div class="mt-4 flex justify-end border-t border-[#DEE2E6] pt-4">
+				<button type="button" data-modal-close class="rounded-full border border-[#CED4DA] px-5 py-2 text-sm font-semibold hover:bg-[#F8F9FA]">Close</button>
+			</div>
+		}
 	}
 }
 
@@ -878,6 +946,13 @@ templ StatusV2Page(d StatusViewData) {
 						<div>Engine: { mapStr(d.Gateway, "engine") } · API v{ mapStr(d.Gateway, "api_version") }</div>
 						if mapStr(d.Gateway, "fips_profile") != "" {
 							<div>Crypto: { mapStr(d.Gateway, "fips_profile") }</div>
+						}
+						if d.FIPSStatus != nil {
+							<div class="flex flex-wrap items-center gap-2 pt-1 font-sans">
+								<span class="font-semibold text-[#212529]">FIPS 140-3 Platform:</span>
+								@Badge(ternary(mapBool(d.FIPSStatus, "fips_compliant"), "FIPS 140-3", "COMPAT / NON-FIPS"))
+								<span class="font-mono text-xs text-[#6C757D]">profile={ mapStr(d.FIPSStatus, "crypto_profile") }</span>
+							</div>
 						}
 						<div>Public IP: { mapStr(d.Gateway, "public_ip") } ({ mapStr(d.Gateway, "public_if") }) · Region: { mapStr(d.Gateway, "region") }</div>
 						<div>LAN VPC: { mapStr(d.Gateway, "lan_cidr") } · VIP Pool: { mapStr(d.Gateway, "pool_cidr") }</div>

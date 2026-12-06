@@ -21,8 +21,8 @@ var (
 	ErrUnavailable = errors.New("VPN API tidak dapat dihubungi. Periksa SSH tunnel dan layanan backend.")
 	ErrNotAllowed  = errors.New("rute API tidak dikenal")
 
-	getRe    = regexp.MustCompile(`^(health|ready|gateway|overview|connections|users|policies|sites|groups|routes|routes/live|status|audit|tokens|monitoring/tunnels|logs|pki/ca|pki/ca/cert|pki/server|pki/certs|pki/crl|users/[^/]+/profile|connections/[^/]+/sites/[ab]/config|sites/[^/]+/config|pki/certs/[^/]+/bundle)$`)
-	postRe   = regexp.MustCompile(`^(connections|users|policies|sites|groups|routes|tokens|pki/certs|pki/server/rotate|diagnostics/check|connections/[^/]+/(initiate|terminate)|connections/[^/]+/sites/[ab]/(connect|disconnect)|sites/[^/]+/(connect|disconnect)|users/[^/]+/disconnect|users/[^/]+/sessions/[^/]+/disconnect|pki/certs/[^/]+/revoke)$`)
+	getRe    = regexp.MustCompile(`^(health|ready|gateway|fips-status|overview|connections|users|policies|sites|groups|routes|routes/live|status|audit|tokens|monitoring/tunnels|logs|pki/ca|pki/ca/cert|pki/server|pki/certs|pki/crl|users/[^/]+/profile|connections/[^/]+/sites/[ab]/config|sites/[^/]+/config|pki/certs/[^/]+/bundle)$`)
+	postRe   = regexp.MustCompile(`^(connections|users|policies|sites|groups|routes|tokens|pki/certs|pki/certs/sign-csr|pki/server/rotate|diagnostics/check|connections/[^/]+/(initiate|terminate)|connections/[^/]+/sites/[ab]/(connect|disconnect)|sites/[^/]+/(connect|disconnect)|users/[^/]+/profile|users/[^/]+/disconnect|users/[^/]+/sessions/[^/]+/disconnect|pki/certs/[^/]+/(revoke|bundle))$`)
 	putRe    = regexp.MustCompile(`^(connections|users|policies|sites|groups|routes)/[^/]+$`)
 	deleteRe = regexp.MustCompile(`^(connections|users|policies|sites|groups|routes|tokens)/[^/]+$`)
 	maxReply = int64(8 << 20)
@@ -99,6 +99,11 @@ func (c *Client) key() (string, error) {
 
 // Do performs an allowlisted call. contentType defaults to application/json.
 func (c *Client) Do(ctx context.Context, method, path, rawQuery string, body []byte, contentType string) (*Response, error) {
+	return c.DoWithHeaders(ctx, method, path, rawQuery, body, contentType, nil)
+}
+
+// DoWithHeaders performs an allowlisted call with additional request headers (e.g. X-P12-Passphrase).
+func (c *Client) DoWithHeaders(ctx context.Context, method, path, rawQuery string, body []byte, contentType string, extraHeaders map[string]string) (*Response, error) {
 	if !Allowed(method, path) {
 		return nil, ErrNotAllowed
 	}
@@ -120,6 +125,11 @@ func (c *Client) Do(ctx context.Context, method, path, rawQuery string, body []b
 	req.Header.Set("X-API-Key", key)
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("Accept", "application/json")
+	for hk, hv := range extraHeaders {
+		if hv != "" {
+			req.Header.Set(hk, hv)
+		}
+	}
 	res, err := c.http.Do(req)
 	if err != nil {
 		return nil, ErrUnavailable

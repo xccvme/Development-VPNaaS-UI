@@ -118,7 +118,9 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "ready":
 		out(200, map[string]any{"ready": true, "checks": map[string]any{"strongswan": true, "nftables": true}})
 	case path == "gateway":
-		out(200, map[string]any{"engine": "strongSwan 6", "api_version": "2.0.0", "public_ip": "192.0.2.10", "public_if": "ens3", "lan_cidr": "10.10.7.0/24", "pool_cidr": "172.31.201.0/24", "region": "id-jkt-1"})
+		out(200, map[string]any{"engine": "strongSwan 6", "api_version": "2.0.0", "public_ip": "192.0.2.10", "public_if": "ens3", "lan_cidr": "10.10.7.0/24", "pool_cidr": "172.31.201.0/24", "region": "id-jkt-1", "fips_compliant": false, "crypto_profile": "compat"})
+	case path == "fips-status":
+		out(200, map[string]any{"fips_compliant": false, "app_fips_mode": false, "crypto_profile": "compat", "checks": map[string]any{"kernel_fips_enabled": map[string]any{"ok": false}}})
 	case path == "logs":
 		f.queries = append(f.queries, r.URL.RawQuery)
 		out(200, map[string]any{"source": r.URL.Query().Get("source"), "lines": []any{"charon[100]: IKE_SA established [REDACTED]"}})
@@ -155,6 +157,11 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		f.certs = append(f.certs, rec)
 		out(201, rec)
+	case path == "pki/certs/sign-csr" && r.Method == "POST":
+		f.nextID++
+		rec := map[string]any{"id": float64(f.nextID), "name": body["name"], "target_type": body["target_type"], "san": strFromMap(body, "name") + "@vpnaas", "serial": "00CC", "not_after": "2027-01-01", "days_remaining": 365.0, "no_expiration": false, "revoked": false, "csr_signed": true}
+		f.certs = append(f.certs, rec)
+		out(201, rec)
 	case len(parts) == 4 && parts[0] == "pki" && parts[1] == "certs" && parts[3] == "revoke" && r.Method == "POST":
 		id, _ := strconv.Atoi(parts[2])
 		for _, c := range f.certs {
@@ -163,10 +170,18 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		out(200, map[string]any{"revoked": true})
-	case len(parts) == 4 && parts[0] == "pki" && parts[1] == "certs" && parts[3] == "bundle" && r.Method == "GET":
+	case len(parts) == 4 && parts[0] == "pki" && parts[1] == "certs" && parts[3] == "bundle" && (r.Method == "GET" || r.Method == "POST"):
 		f.queries = append(f.queries, r.URL.RawQuery)
-		switch r.URL.Query().Get("format") {
+		fmtParam := r.URL.Query().Get("format")
+		if r.Method == "POST" {
+			fmtParam = strFromMap(body, "format")
+		}
+		switch fmtParam {
 		case "p12":
+			if len(strings.TrimSpace(r.Header.Get("X-P12-Passphrase"))) < 8 {
+				out(422, map[string]any{"detail": "Passphrase PKCS#12 wajib diisi (minimal 8 karakter)"})
+				return
+			}
 			w.Header().Set("Content-Type", "application/x-pkcs12")
 			w.Header().Set("Content-Disposition", `attachment; filename="cert-`+parts[2]+`.p12"`)
 			w.WriteHeader(200)
@@ -231,7 +246,11 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("Content-Disposition", `attachment; filename="user-`+parts[1]+`.json"`)
-		out(200, map[string]any{"username": "poc-client", "password": "DO-NOT-EXPORT", "traffic_mode": "split", "server": "192.0.2.10", "server_id": "192.0.2.10", "allowed_cidrs": []any{"10.10.7.0/24"}, "ca_certificate": "-----BEGIN CERTIFICATE-----\nY2VydA==\n-----END CERTIFICATE-----\n"})
+		prof := map[string]any{"username": "poc-client", "traffic_mode": "split", "server": "192.0.2.10", "server_id": "192.0.2.10", "allowed_cidrs": []any{"10.10.7.0/24"}, "ca_certificate": "-----BEGIN CERTIFICATE-----\nY2VydA==\n-----END CERTIFICATE-----\n"}
+		if r.URL.Query().Get("include_password") == "true" {
+			prof["password"] = "DO-NOT-EXPORT"
+		}
+		out(200, prof)
 	case len(parts) == 5 && parts[0] == "connections" && parts[2] == "sites" && parts[4] == "config":
 		f.queries = append(f.queries, r.URL.RawQuery)
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -313,8 +332,13 @@ type env struct {
 	csrf   string
 }
 
+const testAdminPass = "test-admin-secret"
+
 func setup(t *testing.T) *env {
 	t.Helper()
+	t.Setenv("ADMIN_USERNAME", "admin")
+	t.Setenv("ADMIN_PASSWORD", testAdminPass)
+	t.Setenv("ADMIN_PASSWORD_HASH", "")
 	api := newFake()
 	up := httptest.NewServer(api)
 	t.Cleanup(up.Close)
@@ -358,7 +382,7 @@ var csrfRe = regexp.MustCompile(`name="csrf-token" content="([^"]+)"`)
 
 func (e *env) login() {
 	e.t.Helper()
-	res, _ := e.do("POST", "/login", url.Values{"username": {"admin"}, "password": {"admin"}}, map[string]string{"Origin": e.srv.URL})
+	res, _ := e.do("POST", "/login", url.Values{"username": {"admin"}, "password": {testAdminPass}}, map[string]string{"Origin": e.srv.URL})
 	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/ringkasan" {
 		e.t.Fatalf("login: %d %s", res.StatusCode, res.Header.Get("Location"))
 	}
@@ -403,15 +427,15 @@ func TestLoginFlow(t *testing.T) {
 	if res.StatusCode != 401 || !strings.Contains(body, "Username atau password salah") {
 		t.Fatalf("wrong password: %d", res.StatusCode)
 	}
-	res, _ = e.do("POST", "/login", url.Values{"username": {"admin"}, "password": {"admin"}}, map[string]string{"Origin": "http://evil.test"})
+	res, _ = e.do("POST", "/login", url.Values{"username": {"admin"}, "password": {testAdminPass}}, map[string]string{"Origin": "http://evil.test"})
 	if res.StatusCode != 403 {
 		t.Fatalf("cross-origin login: %d", res.StatusCode)
 	}
-	res, _ = e.do("POST", "/login", url.Values{"username": {"admin"}, "password": {"admin"}}, nil)
+	res, _ = e.do("POST", "/login", url.Values{"username": {"admin"}, "password": {testAdminPass}}, nil)
 	if res.StatusCode != 403 {
 		t.Fatalf("no-origin login: %d", res.StatusCode)
 	}
-	res, _ = e.do("POST", "/login", url.Values{"username": {"admin"}, "password": {"admin"}}, map[string]string{"Origin": e.srv.URL})
+	res, _ = e.do("POST", "/login", url.Values{"username": {"admin"}, "password": {testAdminPass}}, map[string]string{"Origin": e.srv.URL})
 	sc := res.Header.Get("Set-Cookie")
 	if !strings.Contains(sc, "HttpOnly") || !strings.Contains(sc, "SameSite=Strict") {
 		t.Fatalf("cookie flags: %s", sc)
@@ -442,7 +466,7 @@ func TestReferrerPolicyKeepsFormOrigin(t *testing.T) {
 
 func TestJSONLoginCompat(t *testing.T) {
 	e := setup(t)
-	req, _ := http.NewRequest("POST", e.srv.URL+"/login", strings.NewReader(`{"username":"admin","password":"admin"}`))
+	req, _ := http.NewRequest("POST", e.srv.URL+"/login", strings.NewReader(`{"username":"admin","password":"`+testAdminPass+`"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", e.srv.URL)
 	res, _ := e.client.Do(req)
@@ -728,7 +752,7 @@ func TestAPIProxyAllowlistAndKeyHidden(t *testing.T) {
 	if res.StatusCode != 200 || !strings.Contains(body, "poc-client") || res.Header.Get("Cache-Control") != "no-store" {
 		t.Fatal("proxy get")
 	}
-	for _, c := range [][2]string{{"GET", "/api/not-a-route"}, {"POST", "/api/status"}, {"PATCH", "/api/users/1"}, {"POST", "/api/users/1/profile"}, {"GET", "/api/users/..%2fstatus/profile"}} {
+	for _, c := range [][2]string{{"GET", "/api/not-a-route"}, {"POST", "/api/status"}, {"PATCH", "/api/users/1"}, {"DELETE", "/api/users/1/profile"}, {"GET", "/api/users/..%2fstatus/profile"}} {
 		res, _ := e.do(c[0], c[1], nil, e.safe())
 		if res.StatusCode != 404 {
 			t.Errorf("%v: %d", c, res.StatusCode)

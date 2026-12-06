@@ -63,7 +63,10 @@ func (s *Server) routesV2() {
 	s.mux.HandleFunc("GET /pki", s.authed(s.pkiPage))
 	s.mux.HandleFunc("GET /pki/tabel", s.authed(s.pkiPage))
 	s.mux.HandleFunc("GET /pki/baru", s.authed(s.certIssueForm))
+	s.mux.HandleFunc("GET /pki/csr", s.authed(s.certCSRForm))
 	s.mux.HandleFunc("POST /pki/certs", s.mutating(s.issueCert))
+	s.mux.HandleFunc("POST /pki/csr", s.mutating(s.signCSR))
+	s.mux.HandleFunc("GET /pki/certs/{id}/p12-modal", s.authed(s.certP12Modal))
 	s.mux.HandleFunc("POST /pki/certs/{id}/revoke", s.mutating(s.revokeCert))
 	s.mux.HandleFunc("POST /pki/server/rotate", s.mutating(s.rotateServerCert))
 	s.mux.HandleFunc("GET /unduh/pki/ca.crt", s.authed(s.downloadPKIFileQuery("pki/ca/cert", "format=crt", "vpnaas-ca.crt", "application/x-x509-ca-cert")))
@@ -73,6 +76,7 @@ func (s *Server) routesV2() {
 	s.mux.HandleFunc("GET /unduh/pki/certs/{id}/key.key", s.authed(s.downloadCertBundle("key", "application/x-pem-file", ".key")))
 	s.mux.HandleFunc("GET /unduh/pki/certs/{id}/bundle.json", s.authed(s.downloadCertBundle("pem", "application/json", "-bundle.json")))
 	s.mux.HandleFunc("GET /unduh/pki/certs/{id}/bundle.p12", s.authed(s.downloadCertBundle("p12", "application/x-pkcs12", ".p12")))
+	s.mux.HandleFunc("POST /unduh/pki/certs/{id}/bundle.p12", s.mutating(s.downloadCertP12Post))
 
 	// Token API (/tokens)
 	s.mux.HandleFunc("GET /tokens", s.authed(s.tokensPage))
@@ -541,8 +545,21 @@ func (s *Server) userConfigure(w http.ResponseWriter, r *http.Request, _ auth.Se
 }
 
 func (s *Server) userVault(w http.ResponseWriter, r *http.Request, _ auth.Session) {
-	res, ok := s.profile(w, r)
+	id, ok := pathID(r)
 	if !ok {
+		jsonError(w, http.StatusNotFound, "Akun tidak dikenal")
+		return
+	}
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	// D1=A: default JSON profile omits password; Vault explicitly requests include_password=true (admin-audited).
+	res, err := s.up.Do(ctx, "GET", "users/"+strconv.Itoa(id)+"/profile", "format=json&include_password=true", nil, "")
+	if err != nil {
+		jsonError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	if !res.OK() {
+		jsonError(w, res.Status, res.Detail())
 		return
 	}
 	var p map[string]any
@@ -649,7 +666,11 @@ func (s *Server) downloadUserFormat(format, ctype, prefix, ext string) handler {
 		}
 		ctx, cancel := s.ctx(r)
 		defer cancel()
-		res, err := s.up.Do(ctx, "GET", "users/"+strconv.Itoa(id)+"/profile", "format="+format, nil, "")
+		extra := map[string]string{}
+		if p12p := r.Header.Get("X-P12-Passphrase"); p12p != "" {
+			extra["X-P12-Passphrase"] = p12p
+		}
+		res, err := s.up.DoWithHeaders(ctx, "GET", "users/"+strconv.Itoa(id)+"/profile", "format="+format, nil, "", extra)
 		if err != nil {
 			jsonError(w, http.StatusBadGateway, err.Error())
 			return
@@ -662,6 +683,9 @@ func (s *Server) downloadUserFormat(format, ctype, prefix, ext string) handler {
 			w.Header().Set("Content-Disposition", cd)
 		} else {
 			w.Header().Set("Content-Disposition", `attachment; filename="`+prefix+strconv.Itoa(id)+ext+`"`)
+		}
+		if p12Out := res.Header.Get("X-P12-Passphrase"); p12Out != "" {
+			w.Header().Set("X-P12-Passphrase", p12Out)
 		}
 		w.Header().Set("Content-Type", ctype)
 		w.Header().Set("Cache-Control", "no-store")
@@ -899,6 +923,121 @@ func (s *Server) certIssueForm(w http.ResponseWriter, r *http.Request, _ auth.Se
 	render(w, r, views.CertIssueForm(views.Form{Values: map[string]string{"target_type": "user", "validity_days": "365"}}))
 }
 
+func (s *Server) certCSRForm(w http.ResponseWriter, r *http.Request, _ auth.Session) {
+	render(w, r, views.CertCSRForm(views.Form{Values: map[string]string{"target_type": "user", "validity_days": "365"}}))
+}
+
+func (s *Server) signCSR(w http.ResponseWriter, r *http.Request, _ auth.Session) {
+	f := formFromRequest(r, 0)
+	noExp := forms.Checkbox(r.PostForm, "no_expiration", false)
+	f.Values["no_expiration"] = ternary(noExp, "on", "")
+	name := strings.TrimSpace(r.PostForm.Get("name"))
+	csrPEM := strings.TrimSpace(r.PostForm.Get("csr_pem"))
+	errs := forms.Errors{}
+	if name == "" {
+		errs["name"] = "Nama sertifikat wajib diisi"
+	}
+	if !strings.Contains(csrPEM, "BEGIN CERTIFICATE REQUEST") && !strings.Contains(csrPEM, "BEGIN NEW CERTIFICATE REQUEST") {
+		errs["csr_pem"] = "Tempelkan CSR PEM yang valid (-----BEGIN CERTIFICATE REQUEST-----)"
+	}
+	body := map[string]any{
+		"name":          name,
+		"target_type":   strings.TrimSpace(r.PostForm.Get("target_type")),
+		"csr_pem":       csrPEM,
+		"no_expiration": noExp,
+	}
+	if !noExp {
+		days, err := strconv.Atoi(strings.TrimSpace(r.PostForm.Get("validity_days")))
+		if err != nil || days < 1 || days > 3650 {
+			errs["validity_days"] = "Masa berlaku harus 1–3650 hari (atau centang No Expiration)"
+		} else {
+			body["validity_days"] = days
+		}
+	}
+	if san := strings.TrimSpace(r.PostForm.Get("san")); san != "" {
+		body["san"] = san
+	}
+	if len(errs) > 0 {
+		f.Errs = errs
+		render(w, r, views.CertCSRForm(f))
+		return
+	}
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	if _, err := s.up.JSON(ctx, "POST", "pki/certs/sign-csr", body, nil); err != nil {
+		f.Err = err.Error()
+		render(w, r, views.CertCSRForm(f))
+		return
+	}
+	saved(w, "CSR berhasil ditandatangani (private key tetap di perangkat client)")
+}
+
+func (s *Server) certP12Modal(w http.ResponseWriter, r *http.Request, sess auth.Session) {
+	id, ok := pathID(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	var certs []model.CertRecord
+	_, _ = s.up.JSON(ctx, "GET", "pki/certs", nil, &certs)
+	name := "cert-" + strconv.Itoa(id)
+	for _, c := range certs {
+		if c.ID == id {
+			name = c.Name
+			if c.Revoked {
+				render(w, r, views.CertP12Modal(id, name, sess.CSRF, "Sertifikat ini sudah dicabut (revoked) dan tidak dapat diunduh sebagai .p12"))
+				return
+			}
+			break
+		}
+	}
+	render(w, r, views.CertP12Modal(id, name, sess.CSRF, ""))
+}
+
+func (s *Server) downloadCertP12Post(w http.ResponseWriter, r *http.Request, _ auth.Session) {
+	id, ok := pathID(r)
+	if !ok {
+		jsonError(w, http.StatusNotFound, "Sertifikat tidak dikenal")
+		return
+	}
+	passphrase := strings.TrimSpace(r.PostFormValue("passphrase"))
+	if len(passphrase) < 8 || len(passphrase) > 128 {
+		jsonError(w, http.StatusUnprocessableEntity, "Passphrase PKCS#12 wajib diisi (minimal 8 karakter)")
+		return
+	}
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	payload, _ := json.Marshal(map[string]string{"format": "p12"})
+	res, err := s.up.DoWithHeaders(
+		ctx,
+		"POST",
+		"pki/certs/"+strconv.Itoa(id)+"/bundle",
+		"",
+		payload,
+		"application/json",
+		map[string]string{"X-P12-Passphrase": passphrase},
+	)
+	if err != nil {
+		jsonError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	if !res.OK() {
+		jsonError(w, res.Status, res.Detail())
+		return
+	}
+	if cd := res.Header.Get("Content-Disposition"); cd != "" {
+		w.Header().Set("Content-Disposition", cd)
+	} else {
+		name, _ := winsetup.Filename("cert-" + strconv.Itoa(id))
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.p12"`)
+	}
+	w.Header().Set("Content-Type", "application/x-pkcs12")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(res.Body)
+}
+
 func (s *Server) issueCert(w http.ResponseWriter, r *http.Request, _ auth.Session) {
 	f := formFromRequest(r, 0)
 	noExp := forms.Checkbox(r.PostForm, "no_expiration", false)
@@ -996,7 +1135,11 @@ func (s *Server) downloadCertBundle(format, ctype, ext string) handler {
 		}
 		ctx, cancel := s.ctx(r)
 		defer cancel()
-		res, err := s.up.Do(ctx, "GET", "pki/certs/"+strconv.Itoa(id)+"/bundle", "format="+format, nil, "")
+		extra := map[string]string{}
+		if p12p := r.Header.Get("X-P12-Passphrase"); p12p != "" {
+			extra["X-P12-Passphrase"] = p12p
+		}
+		res, err := s.up.DoWithHeaders(ctx, "GET", "pki/certs/"+strconv.Itoa(id)+"/bundle", "format="+format, nil, "", extra)
 		if err != nil {
 			jsonError(w, http.StatusBadGateway, err.Error())
 			return

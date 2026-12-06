@@ -13,6 +13,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"sort"
 	"strconv"
@@ -34,14 +35,16 @@ import (
 var staticFS embed.FS
 
 type Config struct {
-	Upstream *upstream.Client
-	Auth     *auth.Manager
+	Upstream     *upstream.Client
+	Auth         *auth.Manager
+	LoginLimiter *auth.LoginLimiter
 }
 
 type Server struct {
-	up   *upstream.Client
-	auth *auth.Manager
-	mux  *http.ServeMux
+	up         *upstream.Client
+	auth       *auth.Manager
+	loginLimit *auth.LoginLimiter
+	mux        *http.ServeMux
 
 	mu        sync.Mutex
 	lastUsers []model.User // last successful users list (runtime invalidated on failure)
@@ -59,7 +62,11 @@ func init() {
 }
 
 func New(c Config) http.Handler {
-	s := &Server{up: c.Upstream, auth: c.Auth, mux: http.NewServeMux()}
+	lim := c.LoginLimiter
+	if lim == nil {
+		lim = auth.NewLoginLimiter(10, 60*time.Second)
+	}
+	s := &Server{up: c.Upstream, auth: c.Auth, loginLimit: lim, mux: http.NewServeMux()}
 	s.routes()
 	return s
 }
@@ -227,10 +234,30 @@ func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
 	render(w, r, views.Login("", ""))
 }
 
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil || host == "" {
+		return r.RemoteAddr
+	}
+	return host
+}
+
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	isJSON := strings.HasPrefix(r.Header.Get("Content-Type"), "application/json")
 	if !s.auth.SameOrigin(r) {
 		jsonError(w, http.StatusForbidden, "Permintaan harus berasal dari origin yang sama")
+		return
+	}
+	ip := clientIP(r)
+	if ok, retry := s.loginLimit.Check(ip); !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(retry))
+		if isJSON {
+			jsonError(w, http.StatusTooManyRequests, "Terlalu banyak percobaan login gagal. Coba lagi nanti.")
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusTooManyRequests)
+		views.Login("Terlalu banyak percobaan login gagal. Coba lagi dalam beberapa detik.", "").Render(r.Context(), w)
 		return
 	}
 	var user, pass string
@@ -246,6 +273,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		user, pass = r.PostFormValue("username"), r.PostFormValue("password")
 	}
 	if !auth.CheckCredentials(user, pass) {
+		s.loginLimit.RecordFailure(ip)
 		if isJSON {
 			jsonError(w, http.StatusUnauthorized, "Username atau password salah")
 			return
@@ -255,6 +283,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		views.Login("Username atau password salah", user).Render(r.Context(), w)
 		return
 	}
+	s.loginLimit.Reset(ip)
 	token := s.auth.Login(w)
 	if isJSON {
 		w.Header().Set("Content-Type", "application/json")
@@ -414,7 +443,7 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request, sess auth.Sess
 		{Label: "Site-to-Site (S2S)", Value: count(len(sites), errText(sierr)), Note: siteNote, Href: "/sites", Ok: sierr == nil && sUnk == 0},
 		{Label: "Client-to-Site (C2S)", Value: count(len(users), uerr), Note: userNote, Href: "/akun", Ok: uerr == "" && uUnk == 0},
 		{Label: "Static Routing", Value: count(len(routes), errText(rerr)), Note: "Static route & routing tunnel", Href: "/routing", Ok: rerr == nil},
-		{Label: "Gateway Telemetry", Value: gw, Note: "FIPS IPsec/IKEv2 · runtime status", Href: "/status", Ok: serr == ""},
+		{Label: "Gateway Telemetry", Value: gw, Note: "IPsec/IKEv2 · runtime status", Href: "/status", Ok: serr == ""},
 	}
 	for _, e := range []struct{ name, err string }{{"Ringkasan", errText(oerr)}, {"Site S2S", errText(sierr)}, {"Akun C2S", uerr}, {"Static Routing", errText(rerr)}, {"Status", serr}} {
 		if e.err != "" {
@@ -434,7 +463,7 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request, sess auth.Sess
 func (s *Server) status(w http.ResponseWriter, r *http.Request, sess auth.Session) {
 	ctx, cancel := s.ctx(r)
 	defer cancel()
-	var st, rdy, gw map[string]any
+	var st, rdy, gw, fipsSt map[string]any
 	var logsResp struct {
 		Lines []string `json:"lines"`
 	}
@@ -442,25 +471,27 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request, sess auth.Sessio
 	var sites []model.MultiSite
 	var err, rerr, lerr error
 	var wg sync.WaitGroup
-	wg.Add(6)
+	wg.Add(7)
 	go func() { defer wg.Done(); _, err = s.up.JSON(ctx, "GET", "status", nil, &st) }()
 	go func() { defer wg.Done(); _, rerr = s.up.JSON(ctx, "GET", "ready", nil, &rdy) }()
 	go func() { defer wg.Done(); _, _ = s.up.JSON(ctx, "GET", "gateway", nil, &gw) }()
+	go func() { defer wg.Done(); _, _ = s.up.JSON(ctx, "GET", "fips-status", nil, &fipsSt) }()
 	go func() { defer wg.Done(); _, lerr = s.up.JSON(ctx, "GET", "logs", nil, &logsResp) }()
 	go func() { defer wg.Done(); _, _ = s.up.JSON(ctx, "GET", "users", nil, &users) }()
 	go func() { defer wg.Done(); _, _ = s.up.JSON(ctx, "GET", "sites", nil, &sites) }()
 	wg.Wait()
 	d := views.StatusViewData{
-		Ready:     rdy,
-		Gateway:   gw,
-		Items:     kvs(st),
-		Err:       errText(err),
-		ReadyErr:  errText(rerr),
-		LogSource: "strongswan",
-		LogLines:  logsResp.Lines,
-		LogErr:    errText(lerr),
-		Users:     users,
-		Sites:     sites,
+		Ready:      rdy,
+		Gateway:    gw,
+		FIPSStatus: fipsSt,
+		Items:      kvs(st),
+		Err:        errText(err),
+		ReadyErr:   errText(rerr),
+		LogSource:  "strongswan",
+		LogLines:   logsResp.Lines,
+		LogErr:     errText(lerr),
+		Users:      users,
+		Sites:      sites,
 	}
 	// If backend doesn't expose v2 /ready & /gateway (e.g. legacy mock), hide benign 404 on ReadyErr/LogErr
 	if rdy == nil && gw == nil {
@@ -1029,7 +1060,13 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 		}
 		ctx, cancel := s.ctx(r)
 		defer cancel()
-		res, err := s.up.Do(ctx, r.Method, path, r.URL.RawQuery, body, r.Header.Get("Content-Type"))
+		extra := map[string]string{}
+		for _, hk := range []string{"X-P12-Passphrase", "X-Backup-Passphrase"} {
+			if hv := r.Header.Get(hk); hv != "" {
+				extra[hk] = hv
+			}
+		}
+		res, err := s.up.DoWithHeaders(ctx, r.Method, path, r.URL.RawQuery, body, r.Header.Get("Content-Type"), extra)
 		if err != nil {
 			code := http.StatusBadGateway
 			if errors.Is(err, upstream.ErrKey) {
@@ -1038,7 +1075,7 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 			jsonError(w, code, err.Error())
 			return
 		}
-		for _, h := range []string{"Content-Type", "Content-Disposition"} {
+		for _, h := range []string{"Content-Type", "Content-Disposition", "X-P12-Passphrase"} {
 			if v := res.Header.Get(h); v != "" {
 				w.Header().Set(h, v)
 			}

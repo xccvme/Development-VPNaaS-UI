@@ -30,15 +30,45 @@ chmod 600 .env
 nano .env
 ```
 
-Isi `.env` (ganti `ADMIN_USERNAME` dan `ADMIN_PASSWORD`):
+Isi `.env` (pilih **Opsi A: Plaintext** atau **Opsi B: Hash PBKDF2-HMAC-SHA256**; salah satu **wajib** diisi karena password default `admin` sudah dihapus):
+
+**Opsi A — Plaintext (cepat untuk development):**
 ```dotenv
 LISTEN_ADDR=0.0.0.0:8080
 UPSTREAM_URL=http://127.0.0.1:8000
 BACKEND_API_KEY_FILE=/etc/vpnaas/api.key
 ADMIN_USERNAME=operator
 ADMIN_PASSWORD=ganti-dengan-password-kuat
+ADMIN_PASSWORD_HASH=
 COOKIE_SECURE=0
 ```
+
+**Opsi B — Hash PBKDF2-HMAC-SHA256 (direkomendasikan):**
+
+Generate hash terlebih dahulu (pilih salah satu cara):
+```bash
+# Cara 1: Langsung di host Linux pakai Python 3 (interaktif, password tidak masuk bash history)
+python3 -c 'import hashlib,os,base64,getpass; p=getpass.getpass("Password: ").encode(); s=os.urandom(16); dk=hashlib.pbkdf2_hmac("sha256",p,s,600000,32); b=lambda x:base64.b64encode(x).decode().rstrip("="); print(f"pbkdf2_sha256$600000${b(s)}${b(dk)}")'
+
+# Cara 2: Pakai binary di dalam container UI (setelah image di-build)
+printf '%s\n' 'PasswordKuatAnda' | sudo docker compose run --rm -T --no-deps --entrypoint /usr/local/bin/vpnaas-ui ui -hash-password
+```
+
+Lalu pasang hasilnya ke `.env` — **wajib dibungkus tanda kutip tunggal `'...'`** agar tanda `$` tidak dianggap variabel oleh Docker Compose, dan kosongkan `ADMIN_PASSWORD`:
+```dotenv
+LISTEN_ADDR=0.0.0.0:8080
+UPSTREAM_URL=http://127.0.0.1:8000
+BACKEND_API_KEY_FILE=/etc/vpnaas/api.key
+ADMIN_USERNAME=operator
+ADMIN_PASSWORD=
+ADMIN_PASSWORD_HASH='pbkdf2_sha256$600000$<salt>$<hash>'
+COOKIE_SECURE=0
+```
+
+> **Catatan:**
+> - Jika `ADMIN_PASSWORD_HASH` dan `ADMIN_PASSWORD` sama-sama diisi, `ADMIN_PASSWORD_HASH` yang diprioritaskan.
+> - Jika keduanya kosong, container UI akan menolak start (*fail-closed*).
+> - Setelah mengubah password di `.env`, terapkan dengan: `sudo docker compose up -d --force-recreate`.
 
 Bangun dan jalankan container:
 ```bash
@@ -118,7 +148,8 @@ sudo docker compose logs --tail=50 ui
 | `UPSTREAM_URL` | `http://127.0.0.1:8000` | URL Backend REST API VPNaaS. |
 | `BACKEND_API_KEY_FILE` | `/etc/vpnaas/api.key` | Path file API key di host (di-mount read-only). |
 | `ADMIN_USERNAME` | `admin` | Username login console. |
-| `ADMIN_PASSWORD` | `admin` | Password login console (wajib diganti). |
+| `ADMIN_PASSWORD` | *(kosong)* | Password plaintext (isi ini **atau** `ADMIN_PASSWORD_HASH`; wajib salah satu). |
+| `ADMIN_PASSWORD_HASH` | *(kosong)* | Hash `pbkdf2_sha256$600000$<salt>$<hash>` (diprioritaskan bila keduanya diisi; bungkus `'...'` di `.env`). |
 | `COOKIE_SECURE` | `0` | Set `1` hanya jika diakses lewat HTTPS. |
 
 ## Pengembangan & Pengujian

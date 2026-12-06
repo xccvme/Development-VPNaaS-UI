@@ -1,5 +1,6 @@
-// Package auth implements the PoC admin login, HMAC-signed session cookies,
-// CSRF tokens and Origin validation.
+// Package auth implements admin login (PBKDF2-SHA256 hash or env password,
+// fail-closed), per-IP login rate limiting, HMAC-signed session cookies with
+// idle timeout, persistent logout revocation, CSRF tokens and Origin checks.
 package auth
 
 import (
@@ -9,10 +10,13 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,25 +24,189 @@ import (
 )
 
 const (
-	CookieName = "vpnaas_session"
-	TTL        = 8 * time.Hour
-	// PoC credentials only.
-	adminUser = "admin"
-	adminPass = "admin"
+	CookieName         = "vpnaas_session"
+	TTL                = 8 * time.Hour
+	IdleTTL            = 60 * time.Minute
+	adminUser          = "admin"
+	pbkdf2DefaultIters = 600000
+	pbkdf2MinIters     = 100000
 )
 
-// CheckCredentials compares in constant time (both fields always evaluated).
+// pbkdf2SHA256 derives a key using RFC 2898 PBKDF2 with HMAC-SHA256 (stdlib only).
+func pbkdf2SHA256(password, salt []byte, iter, keyLen int) []byte {
+	hashLen := sha256.Size
+	numBlocks := (keyLen + hashLen - 1) / hashLen
+	dk := make([]byte, 0, numBlocks*hashLen)
+	u := make([]byte, hashLen)
+	t := make([]byte, hashLen)
+	for block := 1; block <= numBlocks; block++ {
+		mac := hmac.New(sha256.New, password)
+		mac.Write(salt)
+		var be [4]byte
+		be[0] = byte(block >> 24)
+		be[1] = byte(block >> 16)
+		be[2] = byte(block >> 8)
+		be[3] = byte(block)
+		mac.Write(be[:])
+		u = mac.Sum(u[:0])
+		copy(t, u)
+		for i := 2; i <= iter; i++ {
+			mac.Reset()
+			mac.Write(u)
+			u = mac.Sum(u[:0])
+			for j := range t {
+				t[j] ^= u[j]
+			}
+		}
+		dk = append(dk, t...)
+	}
+	return dk[:keyLen]
+}
+
+// HashPassword produces an ADMIN_PASSWORD_HASH string:
+// pbkdf2_sha256$<iterations>$<salt_b64>$<dk_b64>
+func HashPassword(pass string) (string, error) {
+	if len(pass) < 8 {
+		return "", errors.New("password must be at least 8 characters")
+	}
+	salt := make([]byte, 16)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	dk := pbkdf2SHA256([]byte(pass), salt, pbkdf2DefaultIters, 32)
+	return fmt.Sprintf("pbkdf2_sha256$%d$%s$%s",
+		pbkdf2DefaultIters,
+		base64.RawStdEncoding.EncodeToString(salt),
+		base64.RawStdEncoding.EncodeToString(dk),
+	), nil
+}
+
+// VerifyPasswordHash verifies pass against pbkdf2_sha256$<iter>$<salt>$<dk>.
+func VerifyPasswordHash(pass, encoded string) bool {
+	parts := strings.Split(strings.TrimSpace(encoded), "$")
+	if len(parts) != 4 || parts[0] != "pbkdf2_sha256" {
+		return false
+	}
+	iters, err := strconv.Atoi(parts[1])
+	if err != nil || iters < pbkdf2MinIters || iters > 5000000 {
+		return false
+	}
+	salt, err := base64.RawStdEncoding.DecodeString(parts[2])
+	if err != nil || len(salt) < 8 {
+		return false
+	}
+	want, err := base64.RawStdEncoding.DecodeString(parts[3])
+	if err != nil || len(want) < 16 {
+		return false
+	}
+	got := pbkdf2SHA256([]byte(pass), salt, iters, len(want))
+	return subtle.ConstantTimeCompare(got, want) == 1
+}
+
+// CredentialsConfigured reports whether an admin password or password hash is set.
+func CredentialsConfigured() bool {
+	return strings.TrimSpace(os.Getenv("ADMIN_PASSWORD_HASH")) != "" || os.Getenv("ADMIN_PASSWORD") != ""
+}
+
+// CheckCredentials compares in constant time (fail-closed if no password is configured).
 func CheckCredentials(user, pass string) bool {
-	wantUser, wantPass := os.Getenv("ADMIN_USERNAME"), os.Getenv("ADMIN_PASSWORD")
+	wantUser := os.Getenv("ADMIN_USERNAME")
 	if wantUser == "" {
 		wantUser = adminUser
 	}
-	if wantPass == "" {
-		wantPass = adminPass
+	wantHash := strings.TrimSpace(os.Getenv("ADMIN_PASSWORD_HASH"))
+	wantPass := os.Getenv("ADMIN_PASSWORD")
+	if wantHash == "" && wantPass == "" {
+		return false
 	}
 	u := hmac.Equal([]byte(user), []byte(wantUser))
-	p := hmac.Equal([]byte(pass), []byte(wantPass))
+	var p bool
+	if wantHash != "" {
+		p = VerifyPasswordHash(pass, wantHash)
+	} else {
+		p = hmac.Equal([]byte(pass), []byte(wantPass))
+	}
 	return u && p
+}
+
+// LoginLimiter enforces a per-IP sliding-window rate limit on failed logins.
+type LoginLimiter struct {
+	mu       sync.Mutex
+	maxFails int
+	window   time.Duration
+	now      func() time.Time
+	fails    map[string][]time.Time
+}
+
+func NewLoginLimiter(maxFails int, window time.Duration) *LoginLimiter {
+	if maxFails <= 0 {
+		maxFails = 10
+	}
+	if window <= 0 {
+		window = 60 * time.Second
+	}
+	return &LoginLimiter{
+		maxFails: maxFails,
+		window:   window,
+		now:      time.Now,
+		fails:    map[string][]time.Time{},
+	}
+}
+
+func (l *LoginLimiter) pruneLocked(ip string, now time.Time) []time.Time {
+	cutoff := now.Add(-l.window)
+	list := l.fails[ip]
+	kept := list[:0]
+	for _, ts := range list {
+		if ts.After(cutoff) {
+			kept = append(kept, ts)
+		}
+	}
+	if len(kept) == 0 {
+		delete(l.fails, ip)
+		return nil
+	}
+	l.fails[ip] = kept
+	return kept
+}
+
+// Check returns (true, 0) when allowed, or (false, retryAfterSeconds) when rate-limited.
+func (l *LoginLimiter) Check(ip string) (bool, int) {
+	if l == nil {
+		return true, 0
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	kept := l.pruneLocked(ip, now)
+	if len(kept) < l.maxFails {
+		return true, 0
+	}
+	retry := int(l.window.Seconds() - now.Sub(kept[0]).Seconds())
+	if retry < 1 {
+		retry = 1
+	}
+	return false, retry
+}
+
+func (l *LoginLimiter) RecordFailure(ip string) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	kept := l.pruneLocked(ip, now)
+	l.fails[ip] = append(kept, now)
+}
+
+func (l *LoginLimiter) Reset(ip string) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.fails, ip)
 }
 
 type Session struct {
@@ -48,15 +216,94 @@ type Session struct {
 }
 
 type Manager struct {
-	key     []byte
-	secure  bool
-	now     func() time.Time
-	mu      sync.Mutex
-	revoked map[string]time.Time
+	key         []byte
+	secure      bool
+	now         func() time.Time
+	idleTTL     time.Duration
+	revokedFile string
+	mu          sync.Mutex
+	revoked     map[string]time.Time
+	lastSeen    map[string]time.Time
 }
 
 func New(key []byte, secure bool) *Manager {
-	return &Manager{key: key, secure: secure, now: time.Now, revoked: map[string]time.Time{}}
+	return &Manager{
+		key:      key,
+		secure:   secure,
+		now:      time.Now,
+		idleTTL:  IdleTTL,
+		revoked:  map[string]time.Time{},
+		lastSeen: map[string]time.Time{},
+	}
+}
+
+// SetIdleTTL configures the rolling inactivity timeout (0 disables idle expiry).
+func (m *Manager) SetIdleTTL(d time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.idleTTL = d
+}
+
+// SetRevokedFile enables persistent logout revocation across restarts (mode 0600).
+func (m *Manager) SetRevokedFile(path string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.revokedFile = path
+	if path == "" {
+		return nil
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	var persisted map[string]int64
+	if err := json.Unmarshal(raw, &persisted); err != nil {
+		return nil
+	}
+	now := m.now()
+	for id, unixExp := range persisted {
+		exp := time.Unix(unixExp, 0)
+		if exp.After(now) {
+			m.revoked[id] = exp
+		}
+	}
+	return nil
+}
+
+func (m *Manager) saveRevokedLocked() {
+	if m.revokedFile == "" {
+		return
+	}
+	now := m.now()
+	out := make(map[string]int64, len(m.revoked))
+	for id, exp := range m.revoked {
+		if exp.After(now) {
+			out[id] = exp.Unix()
+		}
+	}
+	data, err := json.Marshal(out)
+	if err != nil {
+		return
+	}
+	dir := filepath.Dir(m.revokedFile)
+	tmp, err := os.CreateTemp(dir, ".revoked-*")
+	if err != nil {
+		return
+	}
+	tmpName := tmp.Name()
+	_, werr := tmp.Write(data)
+	cerr := tmp.Close()
+	if werr != nil || cerr != nil {
+		_ = os.Remove(tmpName)
+		return
+	}
+	_ = os.Chmod(tmpName, 0o600)
+	if err := os.Rename(tmpName, m.revokedFile); err != nil {
+		_ = os.Remove(tmpName)
+	}
 }
 
 func randomToken(n int) string {
@@ -81,8 +328,12 @@ func (m *Manager) csrfFor(id string) string {
 // Login issues a new session cookie and returns its CSRF token.
 func (m *Manager) Login(w http.ResponseWriter) string {
 	id := randomToken(24)
-	exp := m.now().Add(TTL).Unix()
+	now := m.now()
+	exp := now.Add(TTL).Unix()
 	payload := id + "." + strconv.FormatInt(exp, 10)
+	m.mu.Lock()
+	m.lastSeen[id] = now
+	m.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{
 		Name: CookieName, Value: payload + "." + m.sign("session|"+payload), Path: "/",
 		MaxAge: int(TTL.Seconds()), HttpOnly: true, Secure: m.secure, SameSite: http.SameSiteStrictMode,
@@ -104,11 +355,22 @@ func (m *Manager) Session(r *http.Request) (Session, bool) {
 		return Session{}, false
 	}
 	exp, err := strconv.ParseInt(parts[1], 10, 64)
-	if err != nil || m.now().Unix() >= exp {
+	now := m.now()
+	if err != nil || now.Unix() >= exp {
 		return Session{}, false
 	}
 	m.mu.Lock()
 	_, gone := m.revoked[parts[0]]
+	if !gone && m.idleTTL > 0 {
+		if seen, ok := m.lastSeen[parts[0]]; ok && now.Sub(seen) > m.idleTTL {
+			delete(m.lastSeen, parts[0])
+			m.revoked[parts[0]] = time.Unix(exp, 0)
+			m.saveRevokedLocked()
+			gone = true
+		} else {
+			m.lastSeen[parts[0]] = now
+		}
+	}
 	m.mu.Unlock()
 	if gone {
 		return Session{}, false
@@ -116,7 +378,7 @@ func (m *Manager) Session(r *http.Request) (Session, bool) {
 	return Session{ID: parts[0], CSRF: m.csrfFor(parts[0]), Expires: time.Unix(exp, 0)}, true
 }
 
-// Logout revokes the session server-side and clears the cookie.
+// Logout revokes the session server-side (and persists revocation if configured) and clears the cookie.
 func (m *Manager) Logout(w http.ResponseWriter, s Session) {
 	m.mu.Lock()
 	now := m.now()
@@ -125,7 +387,14 @@ func (m *Manager) Logout(w http.ResponseWriter, s Session) {
 			delete(m.revoked, id)
 		}
 	}
+	for id, seen := range m.lastSeen {
+		if m.idleTTL > 0 && now.Sub(seen) > m.idleTTL {
+			delete(m.lastSeen, id)
+		}
+	}
+	delete(m.lastSeen, s.ID)
 	m.revoked[s.ID] = s.Expires
+	m.saveRevokedLocked()
 	m.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: CookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: m.secure, SameSite: http.SameSiteStrictMode})
 }
@@ -170,7 +439,7 @@ func LoadOrCreateKey(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if st.Mode().Perm()&0o077 != 0 {
+	if runtime.GOOS != "windows" && st.Mode().Perm()&0o077 != 0 {
 		return nil, fmt.Errorf("session key %s must not be group/world accessible (mode %o)", path, st.Mode().Perm())
 	}
 	raw, err := os.ReadFile(path)

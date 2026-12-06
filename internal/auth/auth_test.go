@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -14,14 +15,76 @@ func newManager() *Manager {
 	return New([]byte(strings.Repeat("k", 64)), false)
 }
 
-func TestCredentials(t *testing.T) {
-	if !CheckCredentials("admin", "admin") {
-		t.Fatal("admin:admin rejected")
+func TestCredentialsFailClosedAndEnvAndHash(t *testing.T) {
+	// Fail-closed when neither ADMIN_PASSWORD nor ADMIN_PASSWORD_HASH is configured.
+	t.Setenv("ADMIN_USERNAME", "")
+	t.Setenv("ADMIN_PASSWORD", "")
+	t.Setenv("ADMIN_PASSWORD_HASH", "")
+	if CredentialsConfigured() {
+		t.Fatal("expected CredentialsConfigured() == false when unset")
 	}
-	for _, c := range [][2]string{{"admin", "wrong"}, {"root", "admin"}, {"", ""}, {"é", "admin"}, {"admin ", "admin"}} {
+	if CheckCredentials("admin", "admin") || CheckCredentials("admin", "") {
+		t.Fatal("default/empty credentials must be rejected (fail-closed)")
+	}
+
+	// Plaintext ADMIN_PASSWORD env works in constant time.
+	t.Setenv("ADMIN_PASSWORD", "Str0ng-Env-Pass!")
+	if !CredentialsConfigured() {
+		t.Fatal("expected CredentialsConfigured() == true")
+	}
+	if !CheckCredentials("admin", "Str0ng-Env-Pass!") {
+		t.Fatal("valid env password rejected")
+	}
+	for _, c := range [][2]string{{"admin", "wrong"}, {"root", "Str0ng-Env-Pass!"}, {"", ""}, {"é", "Str0ng-Env-Pass!"}, {"admin ", "Str0ng-Env-Pass!"}} {
 		if CheckCredentials(c[0], c[1]) {
 			t.Fatalf("%q accepted", c)
 		}
+	}
+
+	// ADMIN_PASSWORD_HASH (PBKDF2-SHA256) takes precedence over ADMIN_PASSWORD.
+	h, err := HashPassword("Hashed-Admin-Pass-2026!")
+	if err != nil || !strings.HasPrefix(h, "pbkdf2_sha256$") {
+		t.Fatalf("HashPassword: %v %q", err, h)
+	}
+	t.Setenv("ADMIN_PASSWORD_HASH", h)
+	if !CheckCredentials("admin", "Hashed-Admin-Pass-2026!") {
+		t.Fatal("valid PBKDF2-SHA256 password rejected")
+	}
+	if CheckCredentials("admin", "Str0ng-Env-Pass!") {
+		t.Fatal("plaintext env password must not work when ADMIN_PASSWORD_HASH is set")
+	}
+	if CheckCredentials("admin", "wrong") {
+		t.Fatal("wrong password accepted against hash")
+	}
+}
+
+func TestLoginLimiter(t *testing.T) {
+	lim := NewLoginLimiter(3, 60*time.Second)
+	now := time.Now()
+	lim.now = func() time.Time { return now }
+	for i := 0; i < 3; i++ {
+		if ok, _ := lim.Check("203.0.113.5"); !ok {
+			t.Fatalf("attempt %d prematurely blocked", i)
+		}
+		lim.RecordFailure("203.0.113.5")
+	}
+	if ok, retry := lim.Check("203.0.113.5"); ok || retry < 1 {
+		t.Fatalf("expected 4th attempt blocked with retry>0, got ok=%v retry=%d", ok, retry)
+	}
+	// Different IP unaffected
+	if ok, _ := lim.Check("203.0.113.6"); !ok {
+		t.Fatal("other IP should not be blocked")
+	}
+	// Window expiry clears block
+	now = now.Add(61 * time.Second)
+	if ok, _ := lim.Check("203.0.113.5"); !ok {
+		t.Fatal("block did not expire after window")
+	}
+	// Reset clears failures
+	lim.RecordFailure("203.0.113.5")
+	lim.Reset("203.0.113.5")
+	if ok, _ := lim.Check("203.0.113.5"); !ok {
+		t.Fatal("reset did not clear failures")
 	}
 }
 
@@ -68,8 +131,14 @@ func TestSecureFlag(t *testing.T) {
 	}
 }
 
-func TestExpiryAndLogout(t *testing.T) {
-	m := newManager()
+func TestExpiryIdleTimeoutAndPersistentLogout(t *testing.T) {
+	dir := t.TempDir()
+	revFile := filepath.Join(dir, "session.key.revoked")
+	key := []byte(strings.Repeat("k", 64))
+	m := New(key, false)
+	if err := m.SetRevokedFile(revFile); err != nil {
+		t.Fatal(err)
+	}
 	now := time.Now()
 	m.now = func() time.Time { return now }
 	w := httptest.NewRecorder()
@@ -81,18 +150,46 @@ func TestExpiryAndLogout(t *testing.T) {
 	if !ok {
 		t.Fatal("no session")
 	}
-	m.now = func() time.Time { return now.Add(TTL + time.Second) }
+
+	// Idle timeout after > IdleTTL revokes session even before absolute TTL.
+	m.now = func() time.Time { return now.Add(IdleTTL + time.Minute) }
 	if _, ok := m.Session(r); ok {
+		t.Fatal("idle session accepted")
+	}
+
+	// Fresh session + absolute expiry check + persistent logout across restart.
+	m.now = func() time.Time { return now }
+	w2 := httptest.NewRecorder()
+	m.Login(w2)
+	c2 := w2.Result().Cookies()[0]
+	r2 := httptest.NewRequest("GET", "/", nil)
+	r2.AddCookie(c2)
+	s2, ok := m.Session(r2)
+	if !ok || s2.ID == s.ID {
+		t.Fatal("second session failed")
+	}
+	m.now = func() time.Time { return now.Add(TTL + time.Second) }
+	if _, ok := m.Session(r2); ok {
 		t.Fatal("expired session accepted")
 	}
 	m.now = func() time.Time { return now }
 	lw := httptest.NewRecorder()
-	m.Logout(lw, s)
-	if _, ok := m.Session(r); ok {
+	m.Logout(lw, s2)
+	if _, ok := m.Session(r2); ok {
 		t.Fatal("revoked session accepted")
 	}
 	if lc := lw.Result().Cookies(); len(lc) != 1 || lc[0].MaxAge >= 0 {
 		t.Fatal("logout did not clear cookie")
+	}
+
+	// Simulate process restart with same session key + revocation store file.
+	restarted := New(key, false)
+	restarted.now = func() time.Time { return now }
+	if err := restarted.SetRevokedFile(revFile); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := restarted.Session(r2); ok {
+		t.Fatal("logged-out session was accepted after restart")
 	}
 }
 
@@ -165,17 +262,21 @@ func TestLoadOrCreateKey(t *testing.T) {
 	if err != nil || len(k1) < 32 {
 		t.Fatalf("create: %v", err)
 	}
-	st, _ := os.Stat(p)
-	if st.Mode().Perm() != 0o600 {
-		t.Fatalf("mode %o", st.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		st, _ := os.Stat(p)
+		if st.Mode().Perm() != 0o600 {
+			t.Fatalf("mode %o", st.Mode().Perm())
+		}
 	}
 	k2, err := LoadOrCreateKey(p)
 	if err != nil || string(k1) != string(k2) {
 		t.Fatal("key not stable")
 	}
-	os.Chmod(p, 0o644)
-	if _, err := LoadOrCreateKey(p); err == nil {
-		t.Fatal("world-readable key accepted")
+	if runtime.GOOS != "windows" {
+		os.Chmod(p, 0o644)
+		if _, err := LoadOrCreateKey(p); err == nil {
+			t.Fatal("world-readable key accepted")
+		}
 	}
 	short := filepath.Join(dir, "short")
 	os.WriteFile(short, []byte("abc"), 0o600)

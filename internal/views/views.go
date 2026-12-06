@@ -117,19 +117,20 @@ type TokenTable struct {
 }
 
 type StatusViewData struct {
-	Ready     map[string]any
-	Gateway   map[string]any
-	Tunnels   map[string]any
-	Items     []KV
-	Err       string
-	ReadyErr  string
-	LogSource string
-	LogLines  []string
-	LogErr    string
-	DiagRes   map[string]any
-	DiagErr   string
-	Users     []model.User
-	Sites     []model.MultiSite
+	Ready      map[string]any
+	Gateway    map[string]any
+	FIPSStatus map[string]any
+	Tunnels    map[string]any
+	Items      []KV
+	Err        string
+	ReadyErr   string
+	LogSource  string
+	LogLines   []string
+	LogErr     string
+	DiagRes    map[string]any
+	DiagErr    string
+	Users      []model.User
+	Sites      []model.MultiSite
 }
 
 type UserTable struct {
@@ -281,15 +282,15 @@ func siteDownloadURL(id int, vendor string) string {
 
 func badgeClass(label string) string {
 	switch label {
-	case "Online", "Active", "Enabled", "Tersedia", "ESTABLISHED", "INSTALLED", "ALLOW", "READY", "applied":
+	case "Online", "Active", "Enabled", "Tersedia", "ESTABLISHED", "INSTALLED", "ALLOW", "READY", "applied", "FIPS 140-3":
 		return "bg-[#E6F4EA] text-[#1E7B34]"
 	case "Offline", "Down", "Disabled", "disabled", "ipsec-managed":
 		return "bg-[#F1F3F5] text-[#495057]"
-	case "Unknown", "unknown", "missing", "DEGRADED":
+	case "Unknown", "unknown", "missing", "DEGRADED", "COMPAT / NON-FIPS":
 		return "bg-[#FFF4E5] text-[#9A5B00]"
 	case "Semua Site", "All Sites", "X.509", "EAP-TLS":
 		return "bg-[#EDE7F6] text-[#5E35B1]"
-	case "FIPS IKEv2", "VPC", "PSK", "admin", "operator":
+	case "FIPS IKEv2", "IKEv2", "VPC", "PSK", "admin", "operator":
 		return "bg-[#E8EEF9] text-[#2F6BC4]"
 	case "readonly":
 		return "bg-[#F1F3F5] text-[#495057]"

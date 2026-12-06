@@ -27,7 +27,7 @@ func TestAllowlistMatchesPythonProxy(t *testing.T) {
 		}
 	}
 	denied := [][2]string{
-		{"PATCH", "users/1"}, {"POST", "users/1/profile"}, {"POST", "status"}, {"GET", "not-a-route"},
+		{"PATCH", "users/1"}, {"POST", "status"}, {"GET", "not-a-route"},
 		{"GET", "users/1"}, {"DELETE", "users"}, {"GET", "users/../status"}, {"PUT", "users/.."},
 		{"GET", "users/1/profile/x"}, {"GET", "users/a?b/profile"}, {"GET", "users/a#b/profile"},
 		{"GET", `users/a\b/profile`}, {"POST", "connections/1/reload"}, {"GET", ""}, {"GET", "/users"},
@@ -44,15 +44,15 @@ func TestAllowlistMatchesPythonProxy(t *testing.T) {
 
 func TestAllowlistV2Routes(t *testing.T) {
 	allowed := [][2]string{
-		{"GET", "ready"}, {"GET", "gateway"}, {"GET", "sites"}, {"GET", "sites/1/config"},
+		{"GET", "ready"}, {"GET", "gateway"}, {"GET", "fips-status"}, {"GET", "sites"}, {"GET", "sites/1/config"},
 		{"GET", "groups"}, {"GET", "routes"}, {"GET", "routes/live"},
 		{"GET", "pki/ca"}, {"GET", "pki/ca/cert"}, {"GET", "pki/server"}, {"GET", "pki/crl"},
 		{"GET", "pki/certs"}, {"GET", "pki/certs/5/bundle"},
 		{"GET", "tokens"}, {"GET", "monitoring/tunnels"}, {"GET", "logs"},
 		{"POST", "sites"}, {"POST", "sites/2/connect"}, {"POST", "sites/2/disconnect"},
 		{"POST", "groups"}, {"POST", "routes"}, {"POST", "tokens"},
-		{"POST", "users/3/disconnect"}, {"POST", "users/3/sessions/13/disconnect"},
-		{"POST", "pki/certs"}, {"POST", "pki/certs/5/revoke"}, {"POST", "pki/server/rotate"},
+		{"POST", "users/3/profile"}, {"POST", "users/3/disconnect"}, {"POST", "users/3/sessions/13/disconnect"},
+		{"POST", "pki/certs"}, {"POST", "pki/certs/sign-csr"}, {"POST", "pki/certs/5/revoke"}, {"POST", "pki/certs/5/bundle"}, {"POST", "pki/server/rotate"},
 		{"POST", "diagnostics/check"},
 		{"PUT", "sites/2"}, {"DELETE", "sites/2"}, {"PUT", "groups/1"}, {"DELETE", "groups/1"},
 		{"PUT", "routes/1"}, {"DELETE", "routes/1"}, {"DELETE", "tokens/4"},

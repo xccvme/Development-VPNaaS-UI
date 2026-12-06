@@ -358,9 +358,36 @@ func TestV2GroupsRoutingPKITokensAndDiagnostics(t *testing.T) {
 	if res.StatusCode != 200 || !strings.Contains(body, "BEGIN PRIVATE KEY") {
 		t.Fatalf("key.key: %d", res.StatusCode)
 	}
-	res, body = e.do("GET", "/unduh/pki/certs/23/bundle.p12", nil, nil)
+	// Empty .p12 passphrase rejected with 422; valid passphrase via X-P12-Passphrase header or POST modal succeeds
+	res, _ = e.do("GET", "/unduh/pki/certs/23/bundle.p12", nil, nil)
+	if res.StatusCode != 422 {
+		t.Fatalf("bundle.p12 without passphrase expected 422, got %d", res.StatusCode)
+	}
+	res, body = e.do("GET", "/unduh/pki/certs/23/bundle.p12", nil, map[string]string{"X-P12-Passphrase": "StrongP12Pass!"})
 	if res.StatusCode != 200 || body != "PK12DATA" {
-		t.Fatalf("bundle.p12: %d %q", res.StatusCode, body)
+		t.Fatalf("bundle.p12 with header: %d %q", res.StatusCode, body)
+	}
+	_, p12Modal := e.do("GET", "/pki/certs/23/p12-modal", nil, hx)
+	if !strings.Contains(p12Modal, `action="/unduh/pki/certs/23/bundle.p12"`) || !strings.Contains(p12Modal, `name="passphrase"`) {
+		t.Fatalf("p12 modal missing form: %s", p12Modal)
+	}
+	res, body = e.do("POST", "/unduh/pki/certs/23/bundle.p12", url.Values{"csrf_token": {e.csrf}, "passphrase": {"StrongP12Pass!"}}, map[string]string{"Origin": e.srv.URL})
+	if res.StatusCode != 200 || body != "PK12DATA" {
+		t.Fatalf("POST bundle.p12: %d %q", res.StatusCode, body)
+	}
+	// Sign CSR modal & submit (D2)
+	_, csrForm := e.do("GET", "/pki/csr", nil, hx)
+	if !strings.Contains(csrForm, `hx-post="/pki/csr"`) || !strings.Contains(csrForm, `name="csr_pem"`) {
+		t.Fatalf("CSR form missing fields: %s", csrForm)
+	}
+	res, _ = e.do("POST", "/pki/csr", url.Values{"name": {"bob-csr"}, "target_type": {"user"}, "validity_days": {"365"}, "csr_pem": {"-----BEGIN CERTIFICATE REQUEST-----\nQ1NS\n-----END CERTIFICATE REQUEST-----"}}, e.safe())
+	if res.StatusCode != 200 || len(e.api.certs) != 3 {
+		t.Fatalf("sign CSR: %d %d", res.StatusCode, len(e.api.certs))
+	}
+	// Revoked cert hides Private Key and .p12 in /pki/tabel
+	res, body = e.do("POST", "/pki/certs/23/revoke", nil, e.safe())
+	if res.StatusCode != 200 || strings.Contains(body, "/unduh/pki/certs/23/key.key") || strings.Contains(body, "/pki/certs/23/p12-modal") {
+		t.Fatalf("revoked cert must hide key/p12 actions: %d", res.StatusCode)
 	}
 	res, body = e.do("POST", "/pki/server/rotate", nil, e.safe())
 	if res.StatusCode != 200 || !strings.Contains(body, "berhasil dirotasi") {
@@ -377,9 +404,9 @@ func TestV2GroupsRoutingPKITokensAndDiagnostics(t *testing.T) {
 		t.Fatalf("create token: %d %s", res.StatusCode, body)
 	}
 
-	// Enhanced Status + Diagnostics + Logs
+	// Enhanced Status + Diagnostics + Logs + honest FIPS 140-3 platform badge
 	res, body = e.do("GET", "/status", nil, nil)
-	if res.StatusCode != 200 || !strings.Contains(body, "READY") || !strings.Contains(body, "id-jkt-1") || !strings.Contains(body, "[REDACTED]") {
+	if res.StatusCode != 200 || !strings.Contains(body, "READY") || !strings.Contains(body, "id-jkt-1") || !strings.Contains(body, "[REDACTED]") || !strings.Contains(body, "COMPAT / NON-FIPS") {
 		t.Fatalf("/status v2: %d", res.StatusCode)
 	}
 	res, body = e.do("POST", "/status/diagnostics", url.Values{"target": {"192.168.10.50"}, "source_user_id": {"3"}}, e.safe())
@@ -536,5 +563,33 @@ func TestEnterpriseTelcoSiteFormAndDetail(t *testing.T) {
 		if !strings.Contains(det, want) {
 			t.Errorf("detail modal missing %q", want)
 		}
+	}
+}
+
+func TestQAAuditUISecurityHardening(t *testing.T) {
+	e := setup(t)
+
+	// 1. Login brute-force rate limiting returns 429 with Retry-After after 10 failures (UI-03)
+	for i := 0; i < 10; i++ {
+		res, _ := e.do("POST", "/login", url.Values{"username": {"admin"}, "password": {"wrong-pass"}}, map[string]string{"Origin": e.srv.URL})
+		if res.StatusCode != 401 {
+			t.Fatalf("attempt %d expected 401, got %d", i+1, res.StatusCode)
+		}
+	}
+	res429, body429 := e.do("POST", "/login", url.Values{"username": {"admin"}, "password": {testAdminPass}}, map[string]string{"Origin": e.srv.URL})
+	if res429.StatusCode != 429 || res429.Header.Get("Retry-After") == "" || !strings.Contains(body429, "Terlalu banyak") {
+		t.Fatalf("expected 429 + Retry-After on 11th login, got %d ra=%q", res429.StatusCode, res429.Header.Get("Retry-After"))
+	}
+
+	// 2. Default JSON profile download omits password (D1=A), while Vault endpoint explicitly requests include_password=true
+	e2 := setup(t)
+	e2.login()
+	resProf, profBody := e2.do("GET", "/unduh/akun/3/profil.json", nil, nil)
+	if resProf.StatusCode != 200 || strings.Contains(profBody, "DO-NOT-EXPORT") {
+		t.Fatalf("default profil.json must omit password: %d %s", resProf.StatusCode, profBody)
+	}
+	resVault, vaultBody := e2.do("GET", "/akun/3/vault", nil, nil)
+	if resVault.StatusCode != 200 || !strings.Contains(vaultBody, "DO-NOT-EXPORT") {
+		t.Fatalf("vault must return password via include_password=true: %d %s", resVault.StatusCode, vaultBody)
 	}
 }

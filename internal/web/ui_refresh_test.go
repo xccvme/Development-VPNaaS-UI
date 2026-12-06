@@ -87,7 +87,7 @@ func TestRowActionMenusIdenticalOnAkunAndSites(t *testing.T) {
 			t.Errorf("kebijakan action missing %s", want)
 		}
 	}
-	for _, want := range []string{`id="cert-menu-50"`, `href="/unduh/pki/certs/50/cert.crt"`, ">Download Cert (.crt)</a>", `href="/unduh/pki/certs/50/key.key"`, ">Private Key (.key)</a>", `href="/unduh/pki/certs/50/bundle.p12"`, ">Cert + Key Bundle (.p12)</a>", `role="menuitem" class="menu-danger" hx-post="/pki/certs/50/revoke"`, ">Revoke</button>"} {
+	for _, want := range []string{`id="cert-menu-50"`, `href="/unduh/pki/certs/50/cert.crt"`, ">Download Cert (.crt)</a>", `href="/unduh/pki/certs/50/key.key"`, ">Private Key (.key)</a>", `hx-get="/pki/certs/50/p12-modal"`, ">Cert + Key Bundle (.p12)</button>", `role="menuitem" class="menu-danger" hx-post="/pki/certs/50/revoke"`, ">Revoke</button>"} {
 		if !strings.Contains(bodies["/pki"], want) {
 			t.Errorf("pki action missing %s", want)
 		}

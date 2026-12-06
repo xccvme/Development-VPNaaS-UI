@@ -640,7 +640,7 @@ templ UserConfigureModal(d UserConfigureData) {
 						<span class="font-semibold">{ d.User.Username }</span>
 						@Badge(d.User.OnlineLabel())
 						@Badge(d.User.AuthLabel())
-						@Badge("FIPS IKEv2")
+						@Badge("IKEv2")
 					</div>
 					if !d.AfterCreate {
 						<div class="flex flex-wrap items-center gap-2">
@@ -653,7 +653,7 @@ templ UserConfigureModal(d UserConfigureData) {
 					<div><strong>Server Gateway (Remote Addr &amp; ID):</strong> { ternary(d.HubPublicIP != "", d.HubPublicIP, "—") } · UDP 500 &amp; 4500</div>
 					<div><strong>Username / Auth:</strong> { d.User.Username } · { d.User.AuthLabel() }</div>
 					<div><strong>Virtual IP:</strong> { ternary(d.User.VirtualIP != "", d.User.VirtualIP, "—") } · <strong>Traffic Mode:</strong> { d.User.TrafficLabel() }</div>
-					<div><strong>Crypto FIPS:</strong> IKE aes256-sha256-modp2048 (DH14) · ESP aes256-sha256</div>
+					<div><strong>Crypto Preset:</strong> IKE aes256-sha256-modp2048 (DH14) · ESP aes256-sha256</div>
 					<div class="mt-1 flex flex-wrap items-center gap-1">
 						<strong>Access Target:</strong>
 						if d.User.AllowVPC {
@@ -725,8 +725,10 @@ templ UserConfigureModal(d UserConfigureData) {
 						<a href={ templ.URL(idURL("/unduh/akun", d.User.ID, "/vpnaas-ca.crt")) } download class="rounded-full border border-[#CED4DA] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Download Cert (.crt)</a>
 						if d.User.CertID != nil {
 							<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.User.CertID) + "/cert.crt") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Client Cert (.crt)</a>
-							<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.User.CertID) + "/key.key") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Private Key (.key)</a>
-							<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.User.CertID) + "/bundle.p12") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Cert + Key Bundle (.p12)</a>
+							if d.Cert == nil || !d.Cert.Revoked {
+								<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.User.CertID) + "/key.key") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Private Key (.key)</a>
+								<button type="button" hx-get={ "/pki/certs/" + itoa(*d.User.CertID) + "/p12-modal" } hx-target="#modal" data-p12-url={ "/unduh/pki/certs/" + itoa(*d.User.CertID) + "/bundle.p12" } class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Cert + Key Bundle (.p12)</button>
+							}
 						}
 					</div>
 				</div>

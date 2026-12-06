@@ -737,7 +737,6 @@ templ UserConfigureModal(d UserConfigureData) {
 						if d.User.CertID != nil {
 							<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.User.CertID) + "/cert.crt") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Client Cert (.crt)</a>
 							if d.Cert == nil || !d.Cert.Revoked {
-								<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.User.CertID) + "/key.key") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Private Key (.key)</a>
 								<button type="button" hx-get={ "/pki/certs/" + itoa(*d.User.CertID) + "/p12-modal" } hx-target="#modal" data-p12-url={ "/unduh/pki/certs/" + itoa(*d.User.CertID) + "/bundle.p12" } class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Cert + Key Bundle (.p12)</button>
 							}
 						}

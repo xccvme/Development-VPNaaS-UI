@@ -74,8 +74,8 @@ func (s *Server) routesV2() {
 	s.mux.HandleFunc("GET /unduh/pki/ca.pem", s.authed(s.downloadPKIFile("pki/ca/cert", "vpnaas-ca.pem", "application/x-pem-file")))
 	s.mux.HandleFunc("GET /unduh/pki/ca.crl", s.authed(s.downloadPKIFile("pki/crl", "vpnaas-ca.crl", "application/pkix-crl")))
 	s.mux.HandleFunc("GET /unduh/pki/certs/{id}/cert.crt", s.authed(s.downloadCertBundle("crt", "application/x-x509-ca-cert", ".crt")))
-	s.mux.HandleFunc("GET /unduh/pki/certs/{id}/key.key", s.authed(s.downloadCertBundle("key", "application/x-pem-file", ".key")))
-	s.mux.HandleFunc("GET /unduh/pki/certs/{id}/bundle.json", s.authed(s.downloadCertBundle("pem", "application/json", "-bundle.json")))
+	s.mux.HandleFunc("GET /unduh/pki/certs/{id}/key.key", s.authed(s.denyPlaintextKeyDownload))
+	s.mux.HandleFunc("GET /unduh/pki/certs/{id}/bundle.json", s.authed(s.denyPlaintextKeyDownload))
 	s.mux.HandleFunc("GET /unduh/pki/certs/{id}/bundle.p12", s.authed(s.downloadCertBundle("p12", "application/x-pkcs12", ".p12")))
 	s.mux.HandleFunc("POST /unduh/pki/certs/{id}/bundle.p12", s.mutating(s.downloadCertP12Post))
 
@@ -1220,6 +1220,10 @@ func (s *Server) downloadPKIFileQuery(upstreamPath, rawQuery, fname, ctype strin
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write(res.Body)
 	}
+}
+
+func (s *Server) denyPlaintextKeyDownload(w http.ResponseWriter, _ *http.Request, _ auth.Session) {
+	jsonError(w, http.StatusForbidden, "Unduhan private key plaintext tanpa passphrase dinonaktifkan di console; gunakan Cert + Key Bundle (.p12) dengan passphrase")
 }
 
 func (s *Server) downloadCertBundle(format, ctype, ext string) handler {

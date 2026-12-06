@@ -354,9 +354,13 @@ func TestV2GroupsRoutingPKITokensAndDiagnostics(t *testing.T) {
 	if res.StatusCode != 200 || !strings.Contains(body, "BEGIN CERTIFICATE") {
 		t.Fatalf("cert.crt: %d", res.StatusCode)
 	}
-	res, body = e.do("GET", "/unduh/pki/certs/23/key.key", nil, nil)
-	if res.StatusCode != 200 || !strings.Contains(body, "BEGIN PRIVATE KEY") {
-		t.Fatalf("key.key: %d", res.StatusCode)
+	res, _ = e.do("GET", "/unduh/pki/certs/23/key.key", nil, nil)
+	if res.StatusCode != 403 {
+		t.Fatalf("plaintext key.key must be blocked with 403, got %d", res.StatusCode)
+	}
+	res, _ = e.do("GET", "/unduh/pki/certs/23/bundle.json", nil, nil)
+	if res.StatusCode != 403 {
+		t.Fatalf("plaintext bundle.json must be blocked with 403, got %d", res.StatusCode)
 	}
 	// Empty .p12 passphrase rejected with 422; valid passphrase via X-P12-Passphrase header or POST modal succeeds
 	res, _ = e.do("GET", "/unduh/pki/certs/23/bundle.p12", nil, nil)
@@ -479,7 +483,7 @@ func TestWizardGuidedInlinePKIForS2SAndC2S(t *testing.T) {
 	if !ok || cc["name"] != "site-pki-cert" || cc["no_expiration"] != true {
 		t.Fatalf("expected create_cert in S2S payload, got %#v", lastSite)
 	}
-	for _, want := range []string{"Site Ready", "site-pki", "/unduh/pki/certs/", "/cert.crt", "/key.key", "/bundle.p12", "/unduh/sites/", "/swanctl", "/json"} {
+	for _, want := range []string{"Site Ready", "site-pki", "/unduh/pki/certs/", "/cert.crt", "/bundle.p12", "/unduh/sites/", "/swanctl", "/json"} {
 		if !strings.Contains(sBody, want) {
 			t.Errorf("S2S Step 4 inline PKI missing %q", want)
 		}
@@ -509,7 +513,7 @@ func TestWizardGuidedInlinePKIForS2SAndC2S(t *testing.T) {
 	if !ok || ucc["name"] != "alice-pki-cert" || ucc["validity_days"] != 365.0 {
 		t.Fatalf("expected create_cert in C2S payload, got %#v", lastUser)
 	}
-	for _, want := range []string{"Account Ready", "alice-pki", "/manual.conf", "/profil.json", "/cert.crt", "/key.key", "/bundle.p12"} {
+	for _, want := range []string{"Account Ready", "alice-pki", "/manual.conf", "/profil.json", "/cert.crt", "/bundle.p12"} {
 		if !strings.Contains(uBody, want) {
 			t.Errorf("C2S Step 4 inline PKI missing %q", want)
 		}

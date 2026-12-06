@@ -85,12 +85,18 @@ func CredentialsConfigured() bool {
 	return strings.TrimSpace(os.Getenv("ADMIN_PASSWORD_HASH")) != "" || os.Getenv("ADMIN_PASSWORD") != ""
 }
 
+// ConfiguredUsername returns ADMIN_USERNAME from env or the default "admin".
+func ConfiguredUsername() string {
+	u := strings.TrimSpace(os.Getenv("ADMIN_USERNAME"))
+	if u == "" {
+		return adminUser
+	}
+	return u
+}
+
 // CheckCredentials compares in constant time (fail-closed if no password is configured).
 func CheckCredentials(user, pass string) bool {
-	wantUser := os.Getenv("ADMIN_USERNAME")
-	if wantUser == "" {
-		wantUser = adminUser
-	}
+	wantUser := ConfiguredUsername()
 	wantHash := strings.TrimSpace(os.Getenv("ADMIN_PASSWORD_HASH"))
 	wantPass := os.Getenv("ADMIN_PASSWORD")
 	if wantHash == "" && wantPass == "" {
@@ -210,9 +216,10 @@ func (l *LoginLimiter) Reset(ip string) {
 }
 
 type Session struct {
-	ID      string
-	CSRF    string
-	Expires time.Time
+	ID       string
+	Username string
+	CSRF     string
+	Expires  time.Time
 }
 
 type Manager struct {
@@ -325,12 +332,22 @@ func (m *Manager) csrfFor(id string) string {
 	return m.sign("csrf|" + id)
 }
 
-// Login issues a new session cookie and returns its CSRF token.
+// Login issues a new session cookie for the configured admin user and returns its CSRF token.
 func (m *Manager) Login(w http.ResponseWriter) string {
+	return m.LoginAs(w, ConfiguredUsername())
+}
+
+// LoginAs issues a new HMAC-signed session cookie carrying the authenticated console username.
+func (m *Manager) LoginAs(w http.ResponseWriter, username string) string {
+	username = strings.TrimSpace(username)
+	if username == "" {
+		username = ConfiguredUsername()
+	}
 	id := randomToken(24)
 	now := m.now()
 	exp := now.Add(TTL).Unix()
-	payload := id + "." + strconv.FormatInt(exp, 10)
+	userEnc := base64.RawURLEncoding.EncodeToString([]byte(username))
+	payload := id + "." + strconv.FormatInt(exp, 10) + "." + userEnc
 	m.mu.Lock()
 	m.lastSeen[id] = now
 	m.mu.Unlock()
@@ -347,35 +364,58 @@ func (m *Manager) Session(r *http.Request) (Session, bool) {
 		return Session{}, false
 	}
 	parts := strings.Split(c.Value, ".")
-	if len(parts) != 3 || parts[0] == "" {
+	var id, expStr, sig, username string
+	switch len(parts) {
+	case 4:
+		id, expStr, sig = parts[0], parts[1], parts[3]
+		if id == "" {
+			return Session{}, false
+		}
+		payload := parts[0] + "." + parts[1] + "." + parts[2]
+		if !hmac.Equal([]byte(sig), []byte(m.sign("session|"+payload))) {
+			return Session{}, false
+		}
+		ub, err := base64.RawURLEncoding.DecodeString(parts[2])
+		if err != nil || len(ub) == 0 {
+			return Session{}, false
+		}
+		username = string(ub)
+	case 3:
+		// Backward compatibility for legacy 3-part cookies.
+		id, expStr, sig = parts[0], parts[1], parts[2]
+		if id == "" {
+			return Session{}, false
+		}
+		payload := parts[0] + "." + parts[1]
+		if !hmac.Equal([]byte(sig), []byte(m.sign("session|"+payload))) {
+			return Session{}, false
+		}
+		username = ConfiguredUsername()
+	default:
 		return Session{}, false
 	}
-	payload := parts[0] + "." + parts[1]
-	if !hmac.Equal([]byte(parts[2]), []byte(m.sign("session|"+payload))) {
-		return Session{}, false
-	}
-	exp, err := strconv.ParseInt(parts[1], 10, 64)
+	exp, err := strconv.ParseInt(expStr, 10, 64)
 	now := m.now()
 	if err != nil || now.Unix() >= exp {
 		return Session{}, false
 	}
 	m.mu.Lock()
-	_, gone := m.revoked[parts[0]]
+	_, gone := m.revoked[id]
 	if !gone && m.idleTTL > 0 {
-		if seen, ok := m.lastSeen[parts[0]]; ok && now.Sub(seen) > m.idleTTL {
-			delete(m.lastSeen, parts[0])
-			m.revoked[parts[0]] = time.Unix(exp, 0)
+		if seen, ok := m.lastSeen[id]; ok && now.Sub(seen) > m.idleTTL {
+			delete(m.lastSeen, id)
+			m.revoked[id] = time.Unix(exp, 0)
 			m.saveRevokedLocked()
 			gone = true
 		} else {
-			m.lastSeen[parts[0]] = now
+			m.lastSeen[id] = now
 		}
 	}
 	m.mu.Unlock()
 	if gone {
 		return Session{}, false
 	}
-	return Session{ID: parts[0], CSRF: m.csrfFor(parts[0]), Expires: time.Unix(exp, 0)}, true
+	return Session{ID: id, Username: username, CSRF: m.csrfFor(id), Expires: time.Unix(exp, 0)}, true
 }
 
 // Logout revokes the session server-side (and persists revocation if configured) and clears the cookie.

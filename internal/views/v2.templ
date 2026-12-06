@@ -85,6 +85,9 @@ templ SitesTable(t SiteTable) {
 								</td>
 								<td class="px-3 py-3 text-xs">
 									@Badge(s.OnlineLabel())
+									if len(s.PendingLocalTS) > 0 {
+										<div class="mt-1"><span class="rounded-full bg-[#FFF3CD] px-2 py-0.5 text-[11px] font-semibold text-[#856404]" title={ "Subnet belum ternegosiasi di tunnel aktif: " + model.Join(s.PendingLocalTS) }>TS pending reconnect</span></div>
+									}
 									<div class="mt-1 text-[#495057]">Last connect: { s.LastConnectDisplay() }</div>
 									if s.DisplayRemoteHost() != "" {
 										<div class="mt-1 font-mono text-[#6C757D]">{ s.DisplayRemoteHost() }</div>
@@ -381,7 +384,6 @@ templ SiteDownloadModal(d SiteDownloadData) {
 						if d.Site.CertID != nil {
 							<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/cert.crt") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Site Cert (.crt)</a>
 							if d.Cert == nil || !d.Cert.Revoked {
-								<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/key.key") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Private Key (.key)</a>
 								<button type="button" hx-get={ "/pki/certs/" + itoa(*d.Site.CertID) + "/p12-modal" } hx-target="#modal" data-p12-url={ "/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/bundle.p12" } class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Cert + Key Bundle (.p12)</button>
 							}
 						}
@@ -443,7 +445,6 @@ templ SiteConfigureModal(d SiteConfigureData) {
 						if d.Site.CertID != nil {
 							<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/cert.crt") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Site Cert (.crt)</a>
 							if d.Cert == nil || !d.Cert.Revoked {
-								<a href={ templ.URL("/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/key.key") } download class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Private Key (.key)</a>
 								<button type="button" hx-get={ "/pki/certs/" + itoa(*d.Site.CertID) + "/p12-modal" } hx-target="#modal" data-p12-url={ "/unduh/pki/certs/" + itoa(*d.Site.CertID) + "/bundle.p12" } class="rounded-full border border-[#1A73E8] px-3 py-1 text-xs font-semibold text-[#2F6BC4] hover:bg-[#E8EEF9]">Cert + Key Bundle (.p12)</button>
 							}
 						}
@@ -743,7 +744,6 @@ templ PKIContent(d PKIPageData) {
 										@rowActions("cert-menu-"+itoa(cert.ID), cert.Name) {
 											<a role="menuitem" href={ templ.URL("/unduh/pki/certs/" + itoa(cert.ID) + "/cert.crt") } download>Download Cert (.crt)</a>
 											if !cert.Revoked {
-												<a role="menuitem" href={ templ.URL("/unduh/pki/certs/" + itoa(cert.ID) + "/key.key") } download>Private Key (.key)</a>
 												<button type="button" role="menuitem" hx-get={ "/pki/certs/" + itoa(cert.ID) + "/p12-modal" } hx-target="#modal" data-p12-url={ "/unduh/pki/certs/" + itoa(cert.ID) + "/bundle.p12" }>Cert + Key Bundle (.p12)</button>
 												<button type="button" role="menuitem" class="menu-danger" hx-post={ "/pki/certs/" + itoa(cert.ID) + "/revoke" } hx-confirm="Revoke sertifikat ini sekarang? CRL akan diperbarui dan sesi aktif terkait diputus." hx-target="#pki-content" hx-swap="outerHTML">Revoke</button>
 											}

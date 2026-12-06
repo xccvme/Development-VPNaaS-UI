@@ -176,6 +176,7 @@ func (s *Server) authed(h handler) http.HandlerFunc {
 			}
 			return
 		}
+		r = r.WithContext(upstream.WithAuditContext(r.Context(), "ui:"+sess.Username, clientIP(r)))
 		h(w, r, sess)
 	}
 }
@@ -286,10 +287,10 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.loginLimit.Reset(ip)
-	token := s.auth.Login(w)
+	token := s.auth.LoginAs(w, user)
 	if isJSON {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"username": "admin", "csrf_token": token})
+		json.NewEncoder(w).Encode(map[string]string{"username": user, "csrf_token": token})
 		return
 	}
 	http.Redirect(w, r, "/ringkasan", http.StatusSeeOther)
@@ -297,7 +298,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) session(w http.ResponseWriter, r *http.Request, sess auth.Session) {
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"username": "admin", "csrf_token": sess.CSRF})
+	u := sess.Username
+	if u == "" {
+		u = auth.ConfiguredUsername()
+	}
+	json.NewEncoder(w).Encode(map[string]string{"username": u, "csrf_token": sess.CSRF})
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request, sess auth.Session) {
@@ -1061,10 +1066,27 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 			jsonError(w, http.StatusUnprocessableEntity, "Passphrase PKCS#12 tidak boleh dikirim lewat query string URL; gunakan header X-P12-Passphrase atau body POST")
 			return
 		}
+		isCertBundle := strings.HasPrefix(path, "pki/certs/") && strings.HasSuffix(path, "/bundle")
+		if isCertBundle && r.Method == http.MethodGet {
+			fmtParam := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
+			if fmtParam == "" || fmtParam == "key" || fmtParam == "pem" {
+				jsonError(w, http.StatusForbidden, "Unduhan private key plaintext tidak diizinkan melalui proxy console; gunakan format=p12 dengan passphrase atau format=crt")
+				return
+			}
+		}
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
 			jsonError(w, http.StatusRequestEntityTooLarge, "Permintaan terlalu besar")
 			return
+		}
+		if isCertBundle && r.Method == http.MethodPost && len(body) > 0 {
+			var b map[string]any
+			if json.Unmarshal(body, &b) == nil && b != nil {
+				if f, _ := b["format"].(string); strings.EqualFold(strings.TrimSpace(f), "key") || strings.EqualFold(strings.TrimSpace(f), "pem") {
+					jsonError(w, http.StatusForbidden, "Unduhan private key plaintext tidak diizinkan melalui proxy console; gunakan format=p12 dengan passphrase atau format=crt")
+					return
+				}
+			}
 		}
 		ctx, cancel := s.ctx(r)
 		defer cancel()

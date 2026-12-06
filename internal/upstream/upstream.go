@@ -97,6 +97,25 @@ func (c *Client) key() (string, error) {
 	return k, nil
 }
 
+type auditCtxKey int
+
+const (
+	auditActorKey auditCtxKey = iota + 1
+	auditClientIPKey
+)
+
+// WithAuditContext attaches the authenticated console actor and browser IP to ctx
+// so DoWithHeaders forwards them to the trusted local backend for audit attribution (R9-03).
+func WithAuditContext(ctx context.Context, actor, clientIP string) context.Context {
+	if actor != "" {
+		ctx = context.WithValue(ctx, auditActorKey, actor)
+	}
+	if clientIP != "" {
+		ctx = context.WithValue(ctx, auditClientIPKey, clientIP)
+	}
+	return ctx
+}
+
 // Do performs an allowlisted call. contentType defaults to application/json.
 func (c *Client) Do(ctx context.Context, method, path, rawQuery string, body []byte, contentType string) (*Response, error) {
 	return c.DoWithHeaders(ctx, method, path, rawQuery, body, contentType, nil)
@@ -125,6 +144,12 @@ func (c *Client) DoWithHeaders(ctx context.Context, method, path, rawQuery strin
 	req.Header.Set("X-API-Key", key)
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("Accept", "application/json")
+	if actor, ok := ctx.Value(auditActorKey).(string); ok && actor != "" {
+		req.Header.Set("X-VPNaaS-Actor", actor)
+	}
+	if cip, ok := ctx.Value(auditClientIPKey).(string); ok && cip != "" {
+		req.Header.Set("X-VPNaaS-Client-IP", cip)
+	}
 	for hk, hv := range extraHeaders {
 		if hv != "" {
 			req.Header.Set(hk, hv)

@@ -383,6 +383,8 @@ type MultiSite struct {
 	BytesOut         *int64   `json:"bytes_out"`
 	IKESAID          string   `json:"ike_sa_id"`
 	Established      *int64   `json:"established_sec"`
+	TSInSync         *bool    `json:"ts_in_sync"`
+	PendingLocalTS   []string `json:"pending_local_ts"`
 }
 
 func (s MultiSite) AdminLabel() string   { return adminLabel(s.Enabled) }

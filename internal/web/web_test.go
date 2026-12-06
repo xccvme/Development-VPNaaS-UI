@@ -35,9 +35,11 @@ type fakeAPI struct {
 	nextID    int
 	calls     []string
 	bodies    []map[string]any
-	failPaths map[string]int
-	statusRaw string
-	queries   []string
+	failPaths    map[string]int
+	statusRaw    string
+	queries      []string
+	lastActor    string
+	lastClientIP string
 }
 
 func newFake() *fakeAPI {
@@ -87,6 +89,8 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 	path := strings.TrimPrefix(r.URL.Path, "/api/")
 	f.calls = append(f.calls, r.Method+" "+path)
+	f.lastActor = r.Header.Get("X-VPNaaS-Actor")
+	f.lastClientIP = r.Header.Get("X-VPNaaS-Client-IP")
 	if r.Header.Get("X-API-Key") != apiKey {
 		w.WriteHeader(401)
 		return
@@ -842,5 +846,51 @@ func TestRev9ProfileP12ModalAndQueryPassphraseRejected(t *testing.T) {
 	res, _ = e.do("POST", "/unduh/akun/99/apple.mobileconfig", url.Values{"passphrase": {"short"}}, e.safe())
 	if res.StatusCode != 422 {
 		t.Fatalf("short passphrase POST must return 422, got %d", res.StatusCode)
+	}
+}
+
+func TestRev10ProxyBlocksKeyDownloadAndForwardsAuditActor(t *testing.T) {
+	e := setup(t)
+	e.login()
+	// 1. R9-02 / U08: Proxy blocks plaintext private key downloads (format=key, format=pem, or empty format) with 403
+	for _, u := range []string{
+		"/api/pki/certs/1/bundle?format=key",
+		"/api/pki/certs/1/bundle?format=pem",
+		"/api/pki/certs/1/bundle",
+		"/unduh/pki/certs/1/key.key",
+		"/unduh/pki/certs/1/bundle.json",
+	} {
+		res, _ := e.do("GET", u, nil, nil)
+		if res.StatusCode != 403 {
+			t.Errorf("plaintext key download %s expected 403, got %d", u, res.StatusCode)
+		}
+	}
+	req, _ := http.NewRequest("POST", e.srv.URL+"/api/pki/certs/1/bundle", strings.NewReader(`{"format":"key"}`))
+	req.Header.Set("Origin", e.srv.URL)
+	req.Header.Set("X-CSRF-Token", e.csrf)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := e.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 403 {
+		t.Errorf("POST proxy format=key expected 403, got %d", res.StatusCode)
+	}
+	// Public cert (.crt) via proxy remains allowed
+	res, _ = e.do("GET", "/api/pki/certs/1/bundle?format=crt", nil, nil)
+	if res.StatusCode == 403 {
+		t.Errorf("format=crt via proxy must not be 403")
+	}
+	// 2. R9-03: Console actions forward authenticated console username (ui:<user>) and browser IP to backend
+	res, _ = e.do("GET", "/api/sites", nil, nil)
+	if res.StatusCode != 200 {
+		t.Fatalf("GET /api/sites: %d", res.StatusCode)
+	}
+	e.api.mu.Lock()
+	gotActor, gotIP := e.api.lastActor, e.api.lastClientIP
+	e.api.mu.Unlock()
+	if gotActor != "ui:admin" || gotIP == "" {
+		t.Fatalf("expected X-VPNaaS-Actor=ui:admin & non-empty X-VPNaaS-Client-IP, got actor=%q ip=%q", gotActor, gotIP)
 	}
 }
